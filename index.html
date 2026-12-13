@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>地球をエーリアンから守るぞ</title>
+    <meta name="description" content="宇宙船を操ってエイリアンの侵略から地球を守ろう！" />
+    <meta name="theme-color" content="#120042" />
+
+    <!-- iPadOS / iOS Home Screen PWA support -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="地球を守るぞ" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <div id="ui-layer">
+      <div class="top-bar">
+        <div id="hud-left" class="hud-left hidden">
+          <div id="hearts" class="hearts" aria-label="Lives"></div>
+          <div id="hud-wave" class="wave-pill">
+            <span id="stage-text">ステージ 1</span>
+            <span class="pill-sep">·</span>
+            <span id="wave-text">ウェーブ 1/3</span>
+          </div>
+        </div>
+
+        <div class="top-right">
+          <div id="hud-score" class="score-pill hidden">
+            <span id="score-label" class="score-label">スコア</span>
+            <span id="score-value" class="score-value">0</span>
+          </div>
+          <button id="sound-btn" class="icon-btn" type="button" aria-label="おと ON">
+            <svg id="sound-icon-on" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path
+                d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <svg
+              id="sound-icon-off"
+              class="hidden"
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              aria-hidden="true"
+            >
+              <path
+                d="M11 5L6 9H3v6h3l5 4V5zM22 9l-6 6M16 9l6 6"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+          <button id="pause-btn" class="icon-btn hidden" type="button" aria-label="ポーズ">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <rect x="6" y="5" width="4.2" height="14" rx="1.4" fill="currentColor" />
+              <rect x="13.8" y="5" width="4.2" height="14" rx="1.4" fill="currentColor" />
+            </svg>
+          </button>
+          <button id="lang-toggle" class="lang-toggle" type="button" aria-label="Switch language">
+            <span data-lang="ja">日本語</span>
+            <span class="lang-sep">/</span>
+            <span data-lang="en">EN</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Wave / Boss Warning Banner -->
+      <div id="wave-banner" class="wave-banner hidden" aria-live="polite">
+        <span id="wave-banner-text"></span>
+      </div>
+
+      <!-- Boss HP Bar (shown during solo Big Boss fight) -->
+      <div id="boss-hud" class="boss-hud hidden">
+        <div class="boss-hud-header">
+          <span id="boss-name-label" class="boss-name-label">ビッグボス UFO</span>
+          <span id="boss-hp-text" class="boss-hp-text">100%</span>
+        </div>
+        <div class="boss-bar-track">
+          <div id="boss-bar-fill" class="boss-bar-fill"></div>
+        </div>
+      </div>
+
+      <!-- Title Overlay -->
+      <div id="title-overlay" class="center-overlay">
+        <div class="title-header">
+          <h1 id="game-title" class="game-title">地球をエーリアンから守るぞ</h1>
+          <p id="game-subtitle" class="game-subtitle">エイリアンのしんりゃくをとめろ！</p>
+        </div>
+
+        <div class="title-actions">
+          <button id="continue-btn" class="hero-btn continue-btn hidden" type="button">
+            <span id="continue-btn-label" class="hero-btn-main">つづきから</span>
+            <span id="continue-btn-meta" class="hero-btn-sub">ステージ 1 · ウェーブ 2</span>
+          </button>
+          <button id="start-btn" class="hero-btn start-btn" type="button">
+            <span id="start-btn-label" class="hero-btn-main">スタート</span>
+          </button>
+        </div>
+
+        <p id="controls-hint" class="controls-hint"></p>
+        <div id="title-stats" class="title-stats hidden">
+          <span id="title-best" class="title-stat-pill hidden"></span>
+          <span id="title-cleared" class="title-stat-pill hidden"></span>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-overlay" class="center-overlay modal-backdrop hidden">
+        <div class="modal-card">
+          <h2 id="pause-title" class="modal-title">ポーズ</h2>
+          <div id="pause-meta" class="modal-meta">ステージ 1 · ウェーブ 1/3</div>
+          <div id="pause-saved-badge" class="saved-badge">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+              <path
+                d="M4 10.5l4 4 8-8.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span id="pause-saved-text">しんこうを セーブしました</span>
+          </div>
+          <div class="modal-actions">
+            <button id="resume-btn" class="primary-btn" type="button">つづける</button>
+            <button id="pause-restart-btn" class="secondary-btn" type="button">はじめから</button>
+            <button id="pause-title-btn" class="secondary-btn" type="button">セーブしてタイトルへ</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Victory / Stage Clear Overlay -->
+      <div id="victory-overlay" class="center-overlay modal-backdrop hidden">
+        <div class="modal-card victory-card">
+          <h2 id="victory-title" class="modal-title victory-title">地球を守ったぞ！</h2>
+          <p id="victory-subtitle" class="modal-subtitle">ビッグボスを たおした！</p>
+          <div id="victory-new-best" class="new-best-badge hidden">しんきろく！</div>
+          <div class="modal-stats">
+            <div class="stat-box">
+              <span id="vic-score-label" class="stat-label">スコア</span>
+              <span id="vic-score-value" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span id="vic-best-label" class="stat-label">ベスト</span>
+              <span id="vic-best-value" class="stat-value">0</span>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button id="next-stage-btn" class="primary-btn victory-btn" type="button">つぎのステージへ</button>
+            <button id="victory-title-btn" class="secondary-btn" type="button">タイトルへ</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Over Overlay -->
+      <div id="gameover-overlay" class="center-overlay modal-backdrop hidden">
+        <div class="modal-card">
+          <h2 id="gameover-title" class="modal-title">ゲームオーバー</h2>
+          <div id="new-best-badge" class="new-best-badge hidden">しんきろく！</div>
+          <div class="modal-stats">
+            <div class="stat-box">
+              <span id="go-score-label" class="stat-label">スコア</span>
+              <span id="go-score-value" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span id="go-best-label" class="stat-label">ベスト</span>
+              <span id="go-best-value" class="stat-value">0</span>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button id="retry-stage-btn" class="primary-btn" type="button">このステージをもういちど</button>
+            <button id="replay-btn" class="secondary-btn" type="button">はじめから</button>
+            <button id="title-btn" class="secondary-btn" type="button">タイトルへ</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="gamepad-toast" class="gamepad-toast hidden"></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
