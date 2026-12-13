@@ -2,7 +2,7 @@ import './style.css';
 import { registerSW } from 'virtual:pwa-register';
 import { loadSavedLang, saveLang, t, type Lang } from './i18n';
 import { InputManager } from './input';
-import { getShipConfig, type ShipConfig } from './ships';
+import { getShipConfig, isShipUnlocked, SHIPS, type ShipConfig } from './ships';
 import { sound } from './sound';
 import {
   drawBackgroundSpace,
@@ -50,15 +50,21 @@ const heartsEl = document.getElementById('hearts')!;
 const hudWave = document.getElementById('hud-wave')!;
 const stageText = document.getElementById('stage-text')!;
 const waveText = document.getElementById('wave-text')!;
+const hangarBackBtn = document.getElementById('hangar-back-btn') as HTMLButtonElement;
 const hudScore = document.getElementById('hud-score')!;
 const scoreLabel = document.getElementById('score-label')!;
 const scoreValue = document.getElementById('score-value')!;
+const scoreMultBadge = document.getElementById('score-mult-badge')!;
+const hangarBest = document.getElementById('hangar-best')!;
+const hangarBestLabel = document.getElementById('hangar-best-label')!;
+const hangarBestValue = document.getElementById('hangar-best-value')!;
 const soundBtn = document.getElementById('sound-btn') as HTMLButtonElement;
 const soundIconOn = document.getElementById('sound-icon-on')!;
 const soundIconOff = document.getElementById('sound-icon-off')!;
 const pauseBtn = document.getElementById('pause-btn') as HTMLButtonElement;
 const langToggle = document.getElementById('lang-toggle') as HTMLButtonElement;
 
+const unlockToast = document.getElementById('unlock-toast')!;
 const waveBanner = document.getElementById('wave-banner')!;
 const waveBannerText = document.getElementById('wave-banner-text')!;
 const bossHud = document.getElementById('boss-hud')!;
@@ -74,10 +80,16 @@ const continueBtnLabel = document.getElementById('continue-btn-label')!;
 const continueBtnMeta = document.getElementById('continue-btn-meta')!;
 const startBtn = document.getElementById('start-btn') as HTMLButtonElement;
 const startBtnLabel = document.getElementById('start-btn-label')!;
+const shipSelectBtn = document.getElementById('ship-select-btn') as HTMLButtonElement;
+const shipSelectLabel = document.getElementById('ship-select-label')!;
 const controlsHint = document.getElementById('controls-hint')!;
 const titleStats = document.getElementById('title-stats')!;
 const titleBest = document.getElementById('title-best')!;
 const titleCleared = document.getElementById('title-cleared')!;
+
+const hangarOverlay = document.getElementById('hangar-overlay')!;
+const hangarTitle = document.getElementById('hangar-title')!;
+const hangarGrid = document.getElementById('hangar-grid')!;
 
 const pauseOverlay = document.getElementById('pause-overlay')!;
 const pauseTitle = document.getElementById('pause-title')!;
@@ -96,6 +108,7 @@ const vicScoreValue = document.getElementById('vic-score-value')!;
 const vicBestLabel = document.getElementById('vic-best-label')!;
 const vicBestValue = document.getElementById('vic-best-value')!;
 const nextStageBtn = document.getElementById('next-stage-btn') as HTMLButtonElement;
+const victoryShipsBtn = document.getElementById('victory-ships-btn') as HTMLButtonElement;
 const victoryTitleBtn = document.getElementById('victory-title-btn') as HTMLButtonElement;
 
 const gameoverOverlay = document.getElementById('gameover-overlay')!;
@@ -106,11 +119,20 @@ const goScoreValue = document.getElementById('go-score-value')!;
 const goBestLabel = document.getElementById('go-best-label')!;
 const goBestValue = document.getElementById('go-best-value')!;
 const retryStageBtn = document.getElementById('retry-stage-btn') as HTMLButtonElement;
+const goShipsBtn = document.getElementById('go-ships-btn') as HTMLButtonElement;
 const replayBtn = document.getElementById('replay-btn') as HTMLButtonElement;
 const titleBtn = document.getElementById('title-btn') as HTMLButtonElement;
 const gamepadToast = document.getElementById('gamepad-toast')!;
 
-type GameMode = 'title' | 'playing' | 'paused' | 'dying' | 'boss_defeated' | 'victory' | 'gameover';
+type GameMode =
+  | 'title'
+  | 'hangar'
+  | 'playing'
+  | 'paused'
+  | 'dying'
+  | 'boss_defeated'
+  | 'victory'
+  | 'gameover';
 
 interface Laser {
   x: number;
@@ -121,6 +143,9 @@ interface Laser {
   fromPlayer: boolean;
   damage: number;
   thickness: number;
+  color: string;
+  glow: string;
+  core: string;
 }
 
 interface Enemy {
@@ -138,7 +163,6 @@ interface Enemy {
   fireTimer: number;
   flashTimer: number;
   popScale: number;
-  // Boss-specific attack state
   attackCycle: number;
   burstRemaining: number;
   burstTimer: number;
@@ -196,11 +220,22 @@ let height = window.innerHeight;
 let lang: Lang = loadSavedLang();
 let career: CareerProgress = loadCareer();
 let savedRun: SavedRun | null = loadSavedRun();
-let currentShipCfg: ShipConfig = getShipConfig(career.selectedShipId);
 
+function resolveSelectedShip(): ShipConfig {
+  const candidate = getShipConfig(career.selectedShipId);
+  if (isShipUnlocked(candidate, career.bestScore)) {
+    return candidate;
+  }
+  career.selectedShipId = SHIPS[0].id;
+  saveCareer(career);
+  return SHIPS[0];
+}
+
+let currentShipCfg: ShipConfig = resolveSelectedShip();
 sound.enabled = career.soundEnabled;
 
 let mode: GameMode = 'title';
+let hangarReturnMode: 'title' | 'victory' | 'gameover' = 'title';
 let elapsed = 0;
 
 let stage = 1;
@@ -212,6 +247,7 @@ let waveTransitionTimer = 0;
 
 let score = 0;
 let isNewBest = false;
+let unlockedDuringRun = false;
 let hearts = MAX_HEARTS;
 let dyingTimer = 0;
 let bossDefeatedTimer = 0;
@@ -222,7 +258,7 @@ let shakeTime = 0;
 let shakeIntensity = 0;
 
 let bannerTimer = 0;
-let bannerIsBoss = false;
+let unlockToastTimer = 0;
 
 const stars: Star[] = [];
 const lasers: Laser[] = [];
@@ -252,12 +288,20 @@ const ship = {
   visible: true,
 };
 
-function getShipDrawSize(): number {
+function getShipName(cfg: ShipConfig): string {
+  return lang === 'ja' ? cfg.nameJa : cfg.nameEn;
+}
+
+function getBaseShipSize(): number {
   return Math.max(48, Math.min(62, Math.min(width, height) * 0.085));
 }
 
+function getShipDrawSize(): number {
+  return getBaseShipSize() * currentShipCfg.sizeScale;
+}
+
 function getShipHitRadius(): number {
-  return getShipDrawSize() * 0.36;
+  return getBaseShipSize() * currentShipCfg.hitRadiusScale;
 }
 
 function getBossRadius(): number {
@@ -282,7 +326,6 @@ function formatWaveLabel(wIdx: number): string {
 
 function showBanner(text: string, duration: number, isBoss = false): void {
   waveBannerText.textContent = text;
-  bannerIsBoss = isBoss;
   waveBanner.classList.toggle('boss-warning', isBoss);
   waveBanner.classList.remove('hidden');
   bannerTimer = duration;
@@ -291,6 +334,13 @@ function showBanner(text: string, duration: number, isBoss = false): void {
 function hideBanner(): void {
   bannerTimer = 0;
   waveBanner.classList.add('hidden');
+}
+
+function showUnlockToast(shipCfg: ShipConfig): void {
+  unlockToast.textContent = t(lang).unlockedToast(getShipName(shipCfg));
+  unlockToast.classList.remove('hidden');
+  unlockToastTimer = 3.2;
+  sound.playWaveClear();
 }
 
 function persistCurrentRun(): void {
@@ -307,11 +357,19 @@ function persistCurrentRun(): void {
   saveRun(snapshot);
 }
 
-function updateBestScore(): void {
+function updateBestScoreAndUnlocks(): void {
+  const prevBest = career.bestScore;
   if (score > career.bestScore) {
     career.bestScore = score;
     isNewBest = true;
     saveCareer(career);
+
+    for (const s of SHIPS) {
+      if (s.unlockScore > 0 && prevBest < s.unlockScore && career.bestScore >= s.unlockScore) {
+        unlockedDuringRun = true;
+        showUnlockToast(s);
+      }
+    }
   }
 }
 
@@ -332,6 +390,149 @@ function renderHearts(): void {
     path.setAttribute('stroke-width', '1.9');
     svg.appendChild(path);
     heartsEl.appendChild(svg);
+  }
+}
+
+function renderShipPreviewCanvas(cfg: ShipConfig): HTMLCanvasElement {
+  const preview = document.createElement('canvas');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cssW = 170;
+  const cssH = 112;
+  preview.width = Math.round(cssW * dpr);
+  preview.height = Math.round(cssH * dpr);
+  preview.className = 'ship-preview-canvas';
+
+  const pctx = preview.getContext('2d')!;
+  pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const previewSize = 72 * Math.min(1.12, cfg.sizeScale);
+  drawPlayerShip(pctx, cssW * 0.52, cssH * 0.52, 0, previewSize, 0.9, cfg, 0, false, 0, true);
+  return preview;
+}
+
+function createPadlockSvg(): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '24');
+  svg.setAttribute('height', '24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute(
+    'd',
+    'M7 11V7a5 5 0 0110 0v4M6 11h12a2 2 0 012 2v6a2 2 0 01-2 2H6a2 2 0 01-2-2v-6a2 2 0 012-2z',
+  );
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '2.2');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.appendChild(path);
+  return svg;
+}
+
+function renderHangar(): void {
+  const strings = t(lang);
+  hangarGrid.innerHTML = '';
+  hangarBestValue.textContent = career.bestScore.toLocaleString();
+
+  for (const cfg of SHIPS) {
+    const unlocked = isShipUnlocked(cfg, career.bestScore);
+    const isSelected = currentShipCfg.id === cfg.id;
+
+    const card = document.createElement('div');
+    card.className = [
+      'ship-card',
+      unlocked ? 'unlocked' : 'locked',
+      isSelected ? 'selected' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    card.dataset.shipId = cfg.id;
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'ship-name';
+    nameEl.textContent = getShipName(cfg);
+    card.appendChild(nameEl);
+
+    const artWrap = document.createElement('div');
+    artWrap.className = 'ship-art-wrap';
+    artWrap.appendChild(renderShipPreviewCanvas(cfg));
+
+    if (!unlocked) {
+      const lockWrap = document.createElement('div');
+      lockWrap.className = 'padlock-badge';
+      const circle = document.createElement('div');
+      circle.className = 'padlock-circle';
+      circle.appendChild(createPadlockSvg());
+      lockWrap.appendChild(circle);
+      artWrap.appendChild(lockWrap);
+    }
+    card.appendChild(artWrap);
+
+    const meta = document.createElement('div');
+    meta.className = 'ship-meta';
+
+    const laserChip = document.createElement('span');
+    laserChip.className = 'stat-chip';
+    const dot = document.createElement('span');
+    dot.className = cfg.id === 'rainbow-quad' ? 'laser-dot rainbow' : 'laser-dot';
+    if (cfg.id !== 'rainbow-quad') {
+      dot.style.background = cfg.laserColor;
+      dot.style.boxShadow = `0 0 8px ${cfg.laserColor}`;
+    }
+    laserChip.appendChild(dot);
+    laserChip.appendChild(document.createTextNode(strings.lasers(cfg.laserCount)));
+    meta.appendChild(laserChip);
+
+    if (cfg.isSlowChallenge) {
+      const slowChip = document.createElement('span');
+      slowChip.className = 'stat-chip chip-slow';
+      slowChip.textContent = strings.slowTag;
+      meta.appendChild(slowChip);
+    }
+
+    if (cfg.scoreMultiplier > 1) {
+      const bonusChip = document.createElement('span');
+      bonusChip.className = 'stat-chip chip-bonus';
+      bonusChip.textContent = strings.scoreBonusTag(cfg.scoreMultiplier);
+      meta.appendChild(bonusChip);
+    }
+
+    card.appendChild(meta);
+
+    const action = document.createElement('div');
+    action.className = 'ship-action';
+    if (!unlocked) {
+      const lockPill = document.createElement('span');
+      lockPill.className = 'lock-pill';
+      lockPill.textContent = `🔒 ${strings.unlockAt(cfg.unlockScore)}`;
+      action.appendChild(lockPill);
+    } else if (isSelected) {
+      const selectedPill = document.createElement('span');
+      selectedPill.className = 'selected-pill';
+      selectedPill.textContent = `✓ ${strings.selected}`;
+      action.appendChild(selectedPill);
+    } else {
+      const choosePill = document.createElement('span');
+      choosePill.className = 'choose-pill';
+      choosePill.textContent = strings.select;
+      action.appendChild(choosePill);
+    }
+    card.appendChild(action);
+
+    if (unlocked) {
+      card.addEventListener('click', (e) => {
+        e.stopPropagation();
+        sound.unlock();
+        sound.playPlayerLaser();
+        currentShipCfg = cfg;
+        career.selectedShipId = cfg.id;
+        saveCareer(career);
+        renderHangar();
+      });
+    }
+
+    hangarGrid.appendChild(card);
   }
 }
 
@@ -361,6 +562,11 @@ function applyLanguage(): void {
   gameTitle.textContent = strings.title;
   gameSubtitle.textContent = strings.subtitle;
   scoreLabel.textContent = strings.score;
+  hangarBestLabel.textContent = strings.best;
+  hangarBackBtn.textContent = `← ${strings.back}`;
+  hangarTitle.textContent = strings.hangarTitle;
+  shipSelectLabel.textContent = `🚀 ${strings.chooseShipBtn}`;
+
   stageText.textContent = `${strings.stage} ${stage}`;
   waveText.textContent = formatWaveLabel(waveIndex);
   hudWave.classList.toggle('boss-active', waveIndex >= WAVES_PER_STAGE - 1);
@@ -368,7 +574,13 @@ function applyLanguage(): void {
   pauseBtn.setAttribute('aria-label', strings.pause);
   controlsHint.textContent = strings.controlsHint;
 
-  // Title Continue vs New Game buttons
+  if (currentShipCfg.scoreMultiplier > 1) {
+    scoreMultBadge.textContent = `×${currentShipCfg.scoreMultiplier}`;
+    scoreMultBadge.classList.remove('hidden');
+  } else {
+    scoreMultBadge.classList.add('hidden');
+  }
+
   if (savedRun) {
     continueBtn.classList.remove('hidden');
     continueBtnLabel.textContent = strings.continueRun;
@@ -381,10 +593,9 @@ function applyLanguage(): void {
     startBtn.classList.remove('secondary-mode');
   }
 
-  // Title persistent progress badges
   let showStats = false;
   if (career.bestScore > 0) {
-    titleBest.textContent = `${strings.best}: ${career.bestScore}`;
+    titleBest.textContent = `${strings.best}: ${career.bestScore.toLocaleString()}`;
     titleBest.classList.remove('hidden');
     showStats = true;
   } else {
@@ -399,7 +610,6 @@ function applyLanguage(): void {
   }
   titleStats.classList.toggle('hidden', !showStats);
 
-  // Pause overlay
   pauseTitle.textContent = strings.paused;
   pauseMeta.textContent = `${strings.stage} ${stage} · ${formatWaveLabel(waveIndex)}`;
   pauseSavedText.textContent = strings.progressSaved;
@@ -407,21 +617,25 @@ function applyLanguage(): void {
   pauseRestartBtn.textContent = strings.restart;
   pauseTitleBtn.textContent = strings.saveAndTitle;
 
-  // Victory overlay
   victoryTitle.textContent = strings.victoryTitle;
   victorySubtitle.textContent = `${strings.stage} ${stage} · ${strings.victorySubtitle}`;
   victoryNewBest.textContent = strings.newBest;
   vicScoreLabel.textContent = strings.score;
   vicBestLabel.textContent = strings.best;
   nextStageBtn.textContent = `${strings.nextStage} (${strings.stage} ${stage + 1})`;
+  victoryShipsBtn.textContent = unlockedDuringRun
+    ? `✨ ${strings.chooseShipBtn}`
+    : `🚀 ${strings.chooseShipBtn}`;
   victoryTitleBtn.textContent = strings.toTitle;
 
-  // Game Over overlay
   gameoverTitle.textContent = strings.gameOver;
   newBestBadge.textContent = strings.newBest;
   goScoreLabel.textContent = strings.score;
   goBestLabel.textContent = strings.best;
   retryStageBtn.textContent = strings.retryStage;
+  goShipsBtn.textContent = unlockedDuringRun
+    ? `✨ ${strings.chooseShipBtn}`
+    : `🚀 ${strings.chooseShipBtn}`;
   replayBtn.textContent = strings.playAgain;
   titleBtn.textContent = strings.toTitle;
 
@@ -430,6 +644,10 @@ function applyLanguage(): void {
   });
 
   syncSoundUI();
+
+  if (mode === 'hangar') {
+    renderHangar();
+  }
 }
 
 function syncModeUI(): void {
@@ -437,8 +655,11 @@ function syncModeUI(): void {
     mode === 'playing' || mode === 'paused' || mode === 'dying' || mode === 'boss_defeated';
   hudLeft.classList.toggle('hidden', !inGame);
   hudScore.classList.toggle('hidden', !inGame);
+  hangarBackBtn.classList.toggle('hidden', mode !== 'hangar');
+  hangarBest.classList.toggle('hidden', mode !== 'hangar');
   pauseBtn.classList.toggle('hidden', mode !== 'playing');
   titleOverlay.classList.toggle('hidden', mode !== 'title');
+  hangarOverlay.classList.toggle('hidden', mode !== 'hangar');
   pauseOverlay.classList.toggle('hidden', mode !== 'paused');
   victoryOverlay.classList.toggle('hidden', mode !== 'victory');
   gameoverOverlay.classList.toggle('hidden', mode !== 'gameover');
@@ -447,18 +668,36 @@ function syncModeUI(): void {
     hideBanner();
   }
 
-  if (mode === 'victory') {
-    vicScoreValue.textContent = String(score);
-    vicBestValue.textContent = String(career.bestScore);
+  if (mode === 'hangar') {
+    renderHangar();
+  } else if (mode === 'victory') {
+    vicScoreValue.textContent = score.toLocaleString();
+    vicBestValue.textContent = career.bestScore.toLocaleString();
     victoryNewBest.classList.toggle('hidden', !isNewBest);
+    victoryShipsBtn.classList.toggle('highlight-unlock', unlockedDuringRun);
   } else if (mode === 'gameover') {
-    goScoreValue.textContent = String(score);
-    goBestValue.textContent = String(career.bestScore);
+    goScoreValue.textContent = score.toLocaleString();
+    goBestValue.textContent = career.bestScore.toLocaleString();
     newBestBadge.classList.toggle('hidden', !isNewBest);
+    goShipsBtn.classList.toggle('highlight-unlock', unlockedDuringRun);
   }
 
   syncBossHud();
   applyLanguage();
+}
+
+function openHangar(returnTo: 'title' | 'victory' | 'gameover'): void {
+  sound.unlock();
+  input.resetTouch();
+  hangarReturnMode = returnTo;
+  mode = 'hangar';
+  syncModeUI();
+}
+
+function closeHangar(): void {
+  input.resetTouch();
+  mode = hangarReturnMode;
+  syncModeUI();
 }
 
 function startWave(wIdx: number): void {
@@ -486,7 +725,6 @@ function beginRun(options: {
   startWaveIndex: number;
   startHearts: number;
   startScore: number;
-  shipId?: string;
 }): void {
   sound.unlock();
   input.resetTouch();
@@ -496,7 +734,8 @@ function beginRun(options: {
   hearts = Math.max(1, Math.min(MAX_HEARTS, options.startHearts));
   score = Math.max(0, options.startScore);
   isNewBest = false;
-  currentShipCfg = getShipConfig(options.shipId ?? career.selectedShipId);
+  unlockedDuringRun = false;
+  currentShipCfg = resolveSelectedShip();
 
   mode = 'playing';
   shakeTime = 0;
@@ -516,7 +755,7 @@ function beginRun(options: {
   ship.muzzleFlash = 0;
   ship.visible = true;
 
-  scoreValue.textContent = String(score);
+  scoreValue.textContent = score.toLocaleString();
   renderHearts();
   startWave(options.startWaveIndex);
 }
@@ -542,7 +781,6 @@ function continueSavedGame(): void {
     startWaveIndex: Math.min(savedRun.waveIndex, WAVES_PER_STAGE - 1),
     startHearts: savedRun.hearts,
     startScore: savedRun.score,
-    shipId: savedRun.shipId,
   });
 }
 
@@ -611,6 +849,26 @@ soundBtn.addEventListener('click', (e) => {
   career.soundEnabled = sound.enabled;
   saveCareer(career);
   syncSoundUI();
+});
+
+hangarBackBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  closeHangar();
+});
+
+shipSelectBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  openHangar('title');
+});
+
+victoryShipsBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  openHangar('victory');
+});
+
+goShipsBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  openHangar('gameover');
 });
 
 pauseBtn.addEventListener('click', (e) => {
@@ -772,7 +1030,6 @@ function spawnEnemy(item: WaveSpawnItem): void {
       chargeRatio: 0,
     });
   } else {
-    // Solo Big Boss UFO!
     const r = getBossRadius();
     const hp = 34 + (stage - 1) * 14;
     enemies.push({
@@ -810,6 +1067,9 @@ function fireEnemyLaser(x: number, y: number, vx: number, vy: number, thickness 
     fromPlayer: false,
     damage: 1,
     thickness,
+    color: '#ff47b6',
+    glow: 'rgba(255, 46, 166, 0.52)',
+    core: '#ffe6f5',
   });
 }
 
@@ -889,17 +1149,21 @@ function spawnEnemyExplosion(x: number, y: number, radius: number, kind: EnemyKi
     });
   }
 
-  triggerShake(kind === 'boss' ? 0.45 : kind === 'miniboss' ? 0.24 : 0.12, kind === 'boss' ? 11 : kind === 'miniboss' ? 6.5 : 3.5);
+  triggerShake(
+    kind === 'boss' ? 0.45 : kind === 'miniboss' ? 0.24 : 0.12,
+    kind === 'boss' ? 11 : kind === 'miniboss' ? 6.5 : 3.5,
+  );
   sound.playExplosion(isBig);
 
   if (points > 0) {
+    const isBoosted = currentShipCfg.scoreMultiplier > 1;
     scorePops.push({
       x,
       y: y - 10,
-      text: `+${points}`,
-      color: kind === 'boss' ? '#4ade80' : '#ffdf5e',
-      life: 0.85,
-      maxLife: 0.85,
+      text: isBoosted ? `+${points}!` : `+${points}`,
+      color: kind === 'boss' ? '#4ade80' : isBoosted ? '#fde047' : '#ffdf5e',
+      life: 0.9,
+      maxLife: 0.9,
     });
   }
 }
@@ -911,7 +1175,7 @@ function spawnShipExplosion(x: number, y: number): void {
     y,
     radius: 12,
     maxRadius: 120,
-    color: '#38e8ff',
+    color: currentShipCfg.laserColor,
     life: 0.52,
     maxLife: 0.52,
   });
@@ -951,7 +1215,7 @@ function damagePlayer(): void {
     spawnShipExplosion(ship.x, ship.y);
     clearSavedRun();
     savedRun = null;
-    updateBestScore();
+    updateBestScoreAndUnlocks();
     mode = 'dying';
     dyingTimer = 0.9;
   } else {
@@ -1024,6 +1288,13 @@ function updateEffects(dt: number): void {
       hideBanner();
     }
   }
+
+  if (unlockToastTimer > 0) {
+    unlockToastTimer -= dt;
+    if (unlockToastTimer <= 0) {
+      unlockToast.classList.add('hidden');
+    }
+  }
 }
 
 function updateEnemies(dt: number): void {
@@ -1037,7 +1308,6 @@ function updateEnemies(dt: number): void {
     en.flashTimer = Math.max(0, en.flashTimer - dt);
     en.popScale += (1 - en.popScale) * Math.min(1, 14 * dt);
 
-    // Smooth entry & lively movement patterns
     const enterEase = 1 - Math.exp(-3.2 * dt);
 
     if (en.kind === 'regular') {
@@ -1053,7 +1323,6 @@ function updateEnemies(dt: number): void {
       );
       en.y += (targetY - en.y) * Math.min(1, 5.5 * dt);
 
-      // Shoot pink lasers!
       if (en.x > en.radius * 0.4) {
         en.fireTimer -= dt;
         if (en.fireTimer <= 0) {
@@ -1061,7 +1330,6 @@ function updateEnemies(dt: number): void {
           const dy = ship.y - en.y;
           const dist = Math.max(1, Math.hypot(dx, dy));
           const spd = 300 + Math.min(110, stage * 24);
-          // Slight gentle aim toward player
           const angle = Math.atan2(dy / dist, Math.max(0.45, dx / dist));
           fireEnemyLaser(
             en.x + en.radius * 0.85,
@@ -1088,7 +1356,6 @@ function updateEnemies(dt: number): void {
       if (en.x > en.radius * 0.3) {
         en.fireTimer -= dt;
         if (en.fireTimer <= 0) {
-          // Twin/triple angled pink laser burst
           const baseAngle = Math.atan2(ship.y - en.y, Math.max(140, ship.x - en.x));
           const spd = 340 + Math.min(100, stage * 22);
           const offsets = [-0.22, 0, 0.22];
@@ -1106,7 +1373,7 @@ function updateEnemies(dt: number): void {
         }
       }
     } else {
-      // BIG BOSS UFO! Enters dramatically and cycles between 3 pink laser attack patterns
+      // BIG BOSS UFO
       const isPhase2 = en.hp <= en.maxHp * 0.5;
       const bossTargetX = en.anchorX + Math.sin(en.age * 0.9) * 32;
       en.x += (bossTargetX - en.x) * (1 - Math.exp(-2.0 * dt));
@@ -1125,7 +1392,6 @@ function updateEnemies(dt: number): void {
             const spd = (isPhase2 ? 390 : 340) + Math.min(80, stage * 18);
 
             if (pattern === 0) {
-              // Aimed pink laser shots from front yellow pod
               const angle = Math.atan2(ship.y - en.y, Math.max(120, ship.x - en.x));
               fireEnemyLaser(
                 en.x + en.radius * 0.78,
@@ -1136,7 +1402,6 @@ function updateEnemies(dt: number): void {
               );
               en.burstTimer = isPhase2 ? 0.2 : 0.26;
             } else if (pattern === 1) {
-              // Fan spread of pink lasers
               const count = isPhase2 ? 7 : 5;
               const spread = isPhase2 ? 0.95 : 0.78;
               for (let k = 0; k < count; k++) {
@@ -1152,7 +1417,6 @@ function updateEnemies(dt: number): void {
               }
               en.burstTimer = 0.55;
             } else {
-              // Twin sweeping pink streams from the two huge bottom pods
               const sweep = Math.sin(en.age * 4) * 0.26;
               fireEnemyLaser(
                 en.x + en.radius * 0.55,
@@ -1201,18 +1465,19 @@ function updateEnemies(dt: number): void {
         en.hp -= l.damage;
         en.flashTimer = 0.11;
         en.popScale = en.kind === 'boss' ? 1.05 : 1.15;
-        spawnHitSparks(l.x, l.y, currentShipCfg.laserColor);
+        spawnHitSparks(l.x, l.y, l.color);
 
         if (en.kind === 'boss') {
           syncBossHud();
         }
 
         if (en.hp <= 0) {
-          const pts = en.kind === 'boss' ? 500 : en.kind === 'miniboss' ? 100 : 20;
+          const basePts = en.kind === 'boss' ? 500 : en.kind === 'miniboss' ? 100 : 20;
+          const pts = Math.round(basePts * currentShipCfg.scoreMultiplier);
           score += pts;
-          scoreValue.textContent = String(score);
+          scoreValue.textContent = score.toLocaleString();
           career.aliensDefeated += 1;
-          updateBestScore();
+          updateBestScoreAndUnlocks();
           saveCareer(career);
 
           spawnEnemyExplosion(en.x, en.y, en.radius, en.kind, pts);
@@ -1221,13 +1486,11 @@ function updateEnemies(dt: number): void {
             lastBossX = en.x;
             lastBossY = en.y;
             enemies.splice(i, 1);
-            // Clear enemy pink lasers for fair celebration!
             for (let k = lasers.length - 1; k >= 0; k--) {
               if (!lasers[k].fromPlayer) lasers.splice(k, 1);
             }
             syncBossHud();
 
-            // Launch the 3-antennae Boss Alien dizzy out of the wrecked UFO!
             escapingBossAlien.active = true;
             escapingBossAlien.x = lastBossX;
             escapingBossAlien.y = lastBossY;
@@ -1240,7 +1503,6 @@ function updateEnemies(dt: number): void {
             career.highestStageCleared = Math.max(career.highestStageCleared, stage);
             saveCareer(career);
 
-            // Auto-save checkpoint at Next Stage so returning continues right at Stage + 1!
             const nextRun: SavedRun = {
               stage: stage + 1,
               waveIndex: 0,
@@ -1285,17 +1547,28 @@ function updatePlaying(dt: number, state: ReturnType<InputManager['poll']>): voi
 
   let verticalVel = 0;
 
-  // Move ship freely anywhere in the field — exact Rock Blast feel!
+  // Move ship freely (with drag speed cap for slower challenge ships like Ace Glider!)
   if (state.dragTarget.active) {
     sound.unlock();
     const dx = state.dragTarget.x - ship.x;
     const dy = state.dragTarget.y - ship.y;
     const dist = Math.hypot(dx, dy);
-    const follow = 1 - Math.exp(-22 * dt);
+    const follow = 1 - Math.exp(-(currentShipCfg.isSlowChallenge ? 12 : 22) * dt);
 
-    ship.x += dx * follow;
-    ship.y += dy * follow;
-    verticalVel = (dy * follow) / Math.max(dt, 0.008);
+    let stepX = dx * follow;
+    let stepY = dy * follow;
+    if (currentShipCfg.dragSpeedCap !== null) {
+      const maxStep = currentShipCfg.dragSpeedCap * dt;
+      const stepLen = Math.hypot(stepX, stepY);
+      if (stepLen > maxStep && stepLen > 0) {
+        stepX = (stepX / stepLen) * maxStep;
+        stepY = (stepY / stepLen) * maxStep;
+      }
+    }
+
+    ship.x += stepX;
+    ship.y += stepY;
+    verticalVel = stepY / Math.max(dt, 0.008);
 
     if (dist > 4) {
       ship.moving = true;
@@ -1308,7 +1581,6 @@ function updatePlaying(dt: number, state: ReturnType<InputManager['poll']>): voi
     ship.moving = true;
   }
 
-  // Subtle banking tilt while always facing left
   const targetTilt = Math.max(-0.14, Math.min(0.14, -verticalVel / 1800));
   ship.tiltAngle += (targetTilt - ship.tiltAngle) * Math.min(1, 14 * dt);
 
@@ -1319,21 +1591,29 @@ function updatePlaying(dt: number, state: ReturnType<InputManager['poll']>): voi
   ship.x = Math.min(Math.max(ship.x, padX), width - padX);
   ship.y = Math.min(Math.max(ship.y, padTop), height - padBottom);
 
-  // Shoot bright blue lasers straight to the left (like Rock Blast!)
+  // Fire all cannons configured on the selected ship!
   ship.cooldown = Math.max(0, ship.cooldown - dt);
   if (state.fire && ship.cooldown <= 0) {
     sound.unlock();
-    const noseDist = shipSize * 0.72;
-    lasers.push({
-      x: ship.x - noseDist,
-      y: ship.y + shipSize * 0.03,
-      vx: -currentShipCfg.laserSpeed,
-      vy: 0,
-      life: 2.0,
-      fromPlayer: true,
-      damage: currentShipCfg.laserDamage,
-      thickness: 5.2,
-    });
+    for (const c of currentShipCfg.cannons) {
+      const lx = ship.x + c.x * shipSize;
+      const ly = ship.y + c.y * shipSize;
+      const vx = Math.cos(c.angle) * currentShipCfg.laserSpeed;
+      const vy = Math.sin(c.angle) * currentShipCfg.laserSpeed;
+      lasers.push({
+        x: lx,
+        y: ly,
+        vx,
+        vy,
+        life: 2.0,
+        fromPlayer: true,
+        damage: currentShipCfg.laserDamage,
+        thickness: currentShipCfg.laserCount >= 4 ? 4.4 : 5.2,
+        color: c.laserColor ?? currentShipCfg.laserColor,
+        glow: c.laserGlow ?? currentShipCfg.laserGlow,
+        core: c.laserCore ?? currentShipCfg.laserCore,
+      });
+    }
     ship.cooldown = currentShipCfg.fireCooldown;
     ship.muzzleFlash = 0.075;
     sound.playPlayerLaser();
@@ -1348,7 +1628,7 @@ function updatePlaying(dt: number, state: ReturnType<InputManager['poll']>): voi
     }
   }
 
-  // Update all lasers (player blue & alien pink)
+  // Update all lasers
   const shipHitR = getShipHitRadius();
   for (let i = lasers.length - 1; i >= 0; i--) {
     const l = lasers[i];
@@ -1360,7 +1640,6 @@ function updatePlaying(dt: number, state: ReturnType<InputManager['poll']>): voi
       continue;
     }
 
-    // Alien pink laser vs Player ship
     if (!l.fromPlayer && ship.invincibleTimer <= 0) {
       if (Math.hypot(l.x - ship.x, l.y - ship.y) <= shipHitR + 7) {
         lasers.splice(i, 1);
@@ -1369,10 +1648,8 @@ function updatePlaying(dt: number, state: ReturnType<InputManager['poll']>): voi
     }
   }
 
-  // Update enemies & collisions
   updateEnemies(dt);
 
-  // Check wave completion -> advance to next wave or solo Big Boss!
   if (mode === 'playing' && pendingSpawns.length === 0 && enemies.length === 0) {
     if (waveIndex < WAVES_PER_STAGE - 1) {
       if (waveTransitionTimer === 0) {
@@ -1391,9 +1668,9 @@ function updatePlaying(dt: number, state: ReturnType<InputManager['poll']>): voi
 
 function drawTitleDiorama(): void {
   const minSide = Math.min(width, height);
-  const shipSize = Math.max(58, Math.min(82, minSide * 0.11));
+  const shipSize = Math.max(58, Math.min(82, minSide * 0.11)) * currentShipCfg.sizeScale;
 
-  // Player ship hovering heroically on the right side facing left
+  // Currently selected player ship hovering heroically on the right side
   const shipX = width * 0.78;
   const shipY = height * 0.48 + Math.sin(elapsed * 2.2) * 8;
   drawPlayerShip(
@@ -1410,25 +1687,29 @@ function drawTitleDiorama(): void {
     false,
   );
 
-  // Decorative electric blue laser streak firing from ship on title screen
+  // Decorative laser volley matching the selected ship's cannon count & colors!
   const boltProgress = (elapsed * 0.9) % 1;
-  const boltX = shipX - shipSize * 0.85 - boltProgress * (width * 0.34);
-  if (boltX > width * 0.32) {
-    drawLaserBolt(
-      ctx,
-      boltX,
-      shipY + 2,
-      -520,
-      0,
-      currentShipCfg.laserColor,
-      currentShipCfg.laserGlow,
-      currentShipCfg.laserCore,
-      5,
-      0.06,
-    );
+  const travel = boltProgress * (width * 0.34);
+  for (const c of currentShipCfg.cannons) {
+    const bx = shipX + c.x * shipSize - travel;
+    const by = shipY + c.y * shipSize + Math.sin(c.angle) * travel * 0.5;
+    if (bx > width * 0.32) {
+      drawLaserBolt(
+        ctx,
+        bx,
+        by,
+        Math.cos(c.angle) * 520,
+        Math.sin(c.angle) * 520,
+        c.laserColor ?? currentShipCfg.laserColor,
+        c.laserGlow ?? currentShipCfg.laserGlow,
+        c.laserCore ?? currentShipCfg.laserCore,
+        currentShipCfg.laserCount >= 4 ? 4.4 : 5,
+        0.055,
+      );
+    }
   }
 
-  // Decorative Big Boss UFO & Mini-Boss & 2-antennae aliens on the left side!
+  // Decorative Big Boss UFO, Mini-Boss UFO & 2-antennae aliens on the left
   const bossR = Math.max(46, Math.min(68, minSide * 0.095));
   drawBigBossShip(
     ctx,
@@ -1486,43 +1767,30 @@ function draw(): void {
     ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
   }
 
-  // Deep Space + Big Red Sun + Blue/Green Earth (IMG_3158.PNG)
   drawBackgroundSpace(ctx, width, height, elapsed, stars);
 
   if (mode === 'title') {
     drawTitleDiorama();
+  } else if (mode === 'hangar') {
+    // Keep starry Sun & Earth backdrop visible behind the translucent Hangar overlay
   } else {
-    // Lasers (Blue player lasers & Hot Pink alien lasers)
+    // Lasers
     for (const l of lasers) {
-      if (l.fromPlayer) {
-        drawLaserBolt(
-          ctx,
-          l.x,
-          l.y,
-          l.vx,
-          l.vy,
-          currentShipCfg.laserColor,
-          currentShipCfg.laserGlow,
-          currentShipCfg.laserCore,
-          l.thickness,
-        );
-      } else {
-        drawLaserBolt(
-          ctx,
-          l.x,
-          l.y,
-          l.vx,
-          l.vy,
-          '#ff47b6',
-          'rgba(255, 46, 166, 0.52)',
-          '#ffe6f5',
-          l.thickness,
-          0.042,
-        );
-      }
+      drawLaserBolt(
+        ctx,
+        l.x,
+        l.y,
+        l.vx,
+        l.vy,
+        l.color,
+        l.glow,
+        l.core,
+        l.thickness,
+        l.fromPlayer ? 0.032 : 0.042,
+      );
     }
 
-    // Enemies (Regular 2-antennae aliens, Mini-Boss UFOs, Solo Big Boss UFO)
+    // Enemies
     for (const en of enemies) {
       if (en.kind === 'regular') {
         drawRegularAlien(
@@ -1563,7 +1831,7 @@ function draw(): void {
       }
     }
 
-    // Escaping 3-antennae Boss Alien spinning out of the wrecked Big Boss UFO!
+    // Escaping 3-antennae Boss Alien
     if (escapingBossAlien.active) {
       ctx.save();
       ctx.translate(escapingBossAlien.x, escapingBossAlien.y);
@@ -1572,7 +1840,7 @@ function draw(): void {
       ctx.restore();
     }
 
-    // Player Spaceship (IMG_3160.heic)
+    // Player Spaceship
     if (ship.visible) {
       drawPlayerShip(
         ctx,
@@ -1691,6 +1959,10 @@ function loop(now: number): void {
         startNewGame();
       }
     }
+  } else if (mode === 'hangar') {
+    if (state.pausePressed) {
+      closeHangar();
+    }
   } else if (mode === 'playing') {
     if (state.pausePressed) {
       pauseGame();
@@ -1730,8 +2002,5 @@ function loop(now: number): void {
   draw();
   requestAnimationFrame(loop);
 }
-
-// Keep banner text updated if user toggles language while banner is shown
-void bannerIsBoss;
 
 requestAnimationFrame(loop);

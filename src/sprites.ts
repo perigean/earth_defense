@@ -193,13 +193,11 @@ export function drawBackgroundSpace(
 }
 
 /**
- * Draws the player's spaceship faithfully based on IMG_3160.heic:
- * - Facing LEFT (-X)
- * - Saturated green rounded rear & lower fuselage with coral-red trim
- * - Sloped glossy blue cockpit canopy + red lower trim stripe
- * - Pointed red-orange nose
- * - Top-mounted red-orange turret cannon & bottom-mounted red-orange pod
- * - Flickering orange/red scalloped engine exhaust flame on the right (+X)
+ * Draws the selected player spaceship faithfully based on IMG_3165.heic:
+ * - earth-fighter (Top-Left): Green/red/blue starter ship with top turret & bottom pod
+ * - tri-striker (Bottom-Left): Blue-nosed red/green/yellow ship with purple belly mark & 2 orange wing cannons (3 lasers)
+ * - rainbow-quad (Top-Right): 4-pronged green/blue nose, purple canopy, rainbow striped hull & emerald tail (4 lasers)
+ * - ace-glider (Bottom-Right): Large coral-outlined blue/teal/white cruiser with purple visor & yellow belly details (1 laser, slow, x2.5 score)
  */
 export function drawPlayerShip(
   ctx: CanvasRenderingContext2D,
@@ -222,7 +220,7 @@ export function drawPlayerShip(
     ctx.strokeStyle = `rgba(56, 232, 255, ${pulse})`;
     ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.arc(0, 0, size * 0.8, 0, Math.PI * 2);
+    ctx.arc(0, 0, size * 0.82, 0, Math.PI * 2);
     ctx.stroke();
 
     if (Math.floor(elapsed * 16) % 2 === 0) {
@@ -230,20 +228,66 @@ export function drawPlayerShip(
     }
   }
 
-  // Subtle banking tilt when climbing/diving
   ctx.rotate(tiltAngle);
 
-  // Unit scale so ship proportions match IMG_3160.heic cleanly
   const u = size / 60;
   ctx.scale(u, u);
 
+  const flicker = flameScale > 0 ? (isPaused ? 1.0 : 0.86 + Math.random() * 0.3) * flameScale : 0;
+
+  switch (shipCfg.id) {
+    case 'tri-striker':
+      drawTriStrikerBody(ctx, flicker);
+      break;
+    case 'rainbow-quad':
+      drawRainbowQuadBody(ctx, flicker);
+      break;
+    case 'ace-glider':
+      drawAceGliderBody(ctx, flicker);
+      break;
+    case 'earth-fighter':
+    default:
+      drawEarthFighterBody(ctx, flicker, shipCfg.laserColor);
+      break;
+  }
+
+  // Multi-cannon muzzle flashes aligned with each ship's cannons
+  if (muzzleFlash > 0) {
+    const mf = Math.min(1, muzzleFlash / 0.075);
+    ctx.save();
+    ctx.globalAlpha = mf;
+    for (const c of shipCfg.cannons) {
+      const mx = c.x * 60;
+      const my = c.y * 60;
+      const col = c.laserColor ?? shipCfg.muzzleColor;
+      const r = shipCfg.laserCount > 1 ? 10.5 * mf : 14 * mf;
+      const glow = ctx.createRadialGradient(mx, my, 1, mx, my, r);
+      glow.addColorStop(0, '#ffffff');
+      glow.addColorStop(0.5, col);
+      glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(mx, my, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function drawEarthFighterBody(ctx: CanvasRenderingContext2D, flicker: number, laserColor: string): void {
+  const hullPrimary = '#22c55e';
+  const hullDark = '#15803d';
+  const hullHighlight = '#4ade80';
+  const trimColor = '#ff4d2e';
+  const trimDark = '#c82814';
+
   // 1. Rear Rocket Flame (+X side)
-  if (flameScale > 0) {
-    const flicker = (isPaused ? 1.0 : 0.86 + Math.random() * 0.3) * flameScale;
+  if (flicker > 0) {
     const fx = 28;
     const fl = 22 * flicker;
 
-    // Outer scalloped bright red flame
     ctx.fillStyle = '#ff3131';
     ctx.strokeStyle = '#ff6b4a';
     ctx.lineWidth = 1.6;
@@ -258,7 +302,6 @@ export function drawPlayerShip(
     ctx.fill();
     ctx.stroke();
 
-    // Inner bright orange-gold core
     ctx.fillStyle = '#ff9f1c';
     ctx.beginPath();
     ctx.moveTo(fx, -5.5);
@@ -268,7 +311,6 @@ export function drawPlayerShip(
     ctx.closePath();
     ctx.fill();
 
-    // Hot yellow center spark
     ctx.fillStyle = '#fff066';
     ctx.beginPath();
     ctx.moveTo(fx, -2.5);
@@ -278,13 +320,12 @@ export function drawPlayerShip(
     ctx.fill();
   }
 
-  // 2. Top red-orange periscope/turret laser cannon (IMG_3160.heic)
-  ctx.fillStyle = shipCfg.trimColor;
-  ctx.strokeStyle = shipCfg.trimDark;
+  // 2. Top red-orange periscope/turret laser cannon
+  ctx.fillStyle = trimColor;
+  ctx.strokeStyle = trimDark;
   ctx.lineWidth = 2;
   ctx.lineJoin = 'round';
   ctx.beginPath();
-  // Vertical stalk rising from upper cockpit roof, curving forward to a pointed barrel
   ctx.moveTo(1, -14);
   ctx.lineTo(5, -28);
   ctx.lineTo(1, -34);
@@ -296,15 +337,14 @@ export function drawPlayerShip(
   ctx.fill();
   ctx.stroke();
 
-  // Bright highlight on top turret barrel
   ctx.fillStyle = 'rgba(255, 220, 195, 0.55)';
   ctx.beginPath();
   ctx.ellipse(-7, -31.5, 6.5, 1.4, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 3. Bottom red-orange L-shaped cannon/pod underneath front hull (IMG_3160.heic)
-  ctx.fillStyle = shipCfg.trimColor;
-  ctx.strokeStyle = shipCfg.trimDark;
+  // 3. Bottom red-orange L-shaped cannon/pod
+  ctx.fillStyle = trimColor;
+  ctx.strokeStyle = trimDark;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(-10, 14);
@@ -319,23 +359,21 @@ export function drawPlayerShip(
   ctx.fill();
   ctx.stroke();
 
-  // Glowing cyan tip on bottom pod
-  ctx.fillStyle = shipCfg.laserColor;
+  ctx.fillStyle = laserColor;
   ctx.beginPath();
   ctx.roundRect(-31, 23, 4.5, 5, 2);
   ctx.fill();
 
-  // 4. Main Green Hull (rounded rear cabin + forward lower fuselage)
+  // 4. Main Green Hull
   const hullGrad = ctx.createLinearGradient(0, -18, 0, 18);
-  hullGrad.addColorStop(0, shipCfg.hullHighlight);
-  hullGrad.addColorStop(0.45, shipCfg.hullPrimary);
-  hullGrad.addColorStop(1, shipCfg.hullDark);
+  hullGrad.addColorStop(0, hullHighlight);
+  hullGrad.addColorStop(0.45, hullPrimary);
+  hullGrad.addColorStop(1, hullDark);
 
   ctx.fillStyle = hullGrad;
-  ctx.strokeStyle = shipCfg.trimColor;
+  ctx.strokeStyle = trimColor;
   ctx.lineWidth = 2.6;
   ctx.beginPath();
-  // Start at nose front-left, sweep up sloped cockpit roofline to rounded back
   ctx.moveTo(-34, 2);
   ctx.lineTo(8, -17);
   ctx.quadraticCurveTo(25, -20, 29, -4);
@@ -347,13 +385,13 @@ export function drawPlayerShip(
   ctx.fill();
   ctx.stroke();
 
-  // 5. Sloped Blue Glass Cockpit Canopy (wedge on upper front half)
+  // 5. Sloped Blue Cockpit Canopy
   const canopyGrad = ctx.createLinearGradient(-14, -6, 6, 4);
-  canopyGrad.addColorStop(0, shipCfg.canopyTop);
-  canopyGrad.addColorStop(1, shipCfg.canopyBottom);
+  canopyGrad.addColorStop(0, '#38bdf8');
+  canopyGrad.addColorStop(1, '#0284c7');
 
   ctx.fillStyle = canopyGrad;
-  ctx.strokeStyle = shipCfg.trimColor;
+  ctx.strokeStyle = trimColor;
   ctx.lineWidth = 2.1;
   ctx.beginPath();
   ctx.moveTo(-25, 3);
@@ -363,7 +401,6 @@ export function drawPlayerShip(
   ctx.fill();
   ctx.stroke();
 
-  // Crisp glossy reflection streak on cockpit glass
   ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
   ctx.beginPath();
   ctx.moveTo(-16, -1);
@@ -373,9 +410,9 @@ export function drawPlayerShip(
   ctx.closePath();
   ctx.fill();
 
-  // 6. Red-orange forward nose beak & lower cockpit trim stripe (IMG_3160.heic)
-  ctx.fillStyle = shipCfg.trimColor;
-  ctx.strokeStyle = shipCfg.trimDark;
+  // 6. Red-orange forward nose beak & lower cockpit trim stripe
+  ctx.fillStyle = trimColor;
+  ctx.strokeStyle = trimDark;
   ctx.lineWidth = 1.8;
   ctx.beginPath();
   ctx.moveTo(-43, 1.5);
@@ -388,29 +425,431 @@ export function drawPlayerShip(
   ctx.fill();
   ctx.stroke();
 
-  // Crisp highlight on green rear hull
   ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
   ctx.beginPath();
   ctx.roundRect(12, -12, 6, 22, 3);
   ctx.fill();
+}
 
-  // 7. Electric Blue Muzzle Flash when firing
-  if (muzzleFlash > 0) {
-    const mf = Math.min(1, muzzleFlash / 0.075);
-    ctx.save();
-    ctx.globalAlpha = mf;
-    const glow = ctx.createRadialGradient(-44, 2, 1, -44, 2, 15 * mf);
-    glow.addColorStop(0, '#ffffff');
-    glow.addColorStop(0.45, shipCfg.muzzleColor);
-    glow.addColorStop(1, 'rgba(0, 194, 255, 0)');
-    ctx.fillStyle = glow;
+/**
+ * Bottom-Left Ship from IMG_3165.heic (3 Lasers):
+ * Sleek bullet hull with sky-blue pointed nose/canopy, red upper rear, green middle band,
+ * bright yellow lower hull with vertical purple stripe, and top + bottom orange wing laser cannons!
+ */
+function drawTriStrikerBody(ctx: CanvasRenderingContext2D, flicker: number): void {
+  if (flicker > 0) {
+    const fx = 31;
+    const fl = 21 * flicker;
+    ctx.fillStyle = '#ff6b1a';
     ctx.beginPath();
-    ctx.arc(-44, 2, 15 * mf, 0, Math.PI * 2);
+    ctx.moveTo(fx, -11);
+    ctx.lineTo(fx + fl, -4);
+    ctx.lineTo(fx + fl * 1.18, 0);
+    ctx.lineTo(fx + fl, 5);
+    ctx.lineTo(fx, 11);
+    ctx.closePath();
     ctx.fill();
-    ctx.restore();
+
+    ctx.fillStyle = '#ffe135';
+    ctx.beginPath();
+    ctx.moveTo(fx, -6);
+    ctx.lineTo(fx + fl * 0.72, 0);
+    ctx.lineTo(fx, 6);
+    ctx.closePath();
+    ctx.fill();
   }
 
+  ctx.lineJoin = 'round';
+  const drawOrangeWingCannon = (yDir: -1 | 1) => {
+    const grad = ctx.createLinearGradient(-28, yDir * 24, 4, yDir * 24);
+    grad.addColorStop(0, '#ffb703');
+    grad.addColorStop(0.5, '#ff7b00');
+    grad.addColorStop(1, '#ea580c');
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = '#c2410c';
+    ctx.lineWidth = 1.8;
+
+    ctx.beginPath();
+    ctx.moveTo(-27, yDir * 25.5);
+    ctx.lineTo(4, yDir * 20.5);
+    ctx.lineTo(6, yDir * 27.5);
+    ctx.lineTo(-22, yDir * 28.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fff3b0';
+    ctx.beginPath();
+    ctx.arc(-26, yDir * 26.2, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  drawOrangeWingCannon(-1);
+  drawOrangeWingCannon(1);
+
+  const defineHullPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(-40, 3);
+    ctx.quadraticCurveTo(-24, -17, 6, -21);
+    ctx.lineTo(28, -22);
+    ctx.lineTo(32, 16);
+    ctx.quadraticCurveTo(8, 21, -26, 17);
+    ctx.quadraticCurveTo(-39, 15, -40, 3);
+    ctx.closePath();
+  };
+
+  ctx.save();
+  defineHullPath();
+  ctx.clip();
+
+  const yellowGrad = ctx.createLinearGradient(0, -2, 0, 22);
+  yellowGrad.addColorStop(0, '#ffe838');
+  yellowGrad.addColorStop(1, '#f5b800');
+  ctx.fillStyle = yellowGrad;
+  ctx.fillRect(-45, -26, 84, 52);
+
+  ctx.fillStyle = '#4ade80';
+  ctx.beginPath();
+  ctx.moveTo(-26, 1);
+  ctx.lineTo(34, -4);
+  ctx.lineTo(34, 4);
+  ctx.lineTo(-24, 6);
+  ctx.closePath();
+  ctx.fill();
+
+  const redGrad = ctx.createLinearGradient(0, -23, 0, -2);
+  redGrad.addColorStop(0, '#ff4757');
+  redGrad.addColorStop(1, '#dc2626');
+  ctx.fillStyle = redGrad;
+  ctx.beginPath();
+  ctx.moveTo(-24, -2);
+  ctx.lineTo(34, -24);
+  ctx.lineTo(34, -4);
+  ctx.lineTo(-24, 2);
+  ctx.closePath();
+  ctx.fill();
+
+  const blueGrad = ctx.createLinearGradient(-40, -14, 10, 14);
+  blueGrad.addColorStop(0, '#7dd3fc');
+  blueGrad.addColorStop(0.55, '#38bdf8');
+  blueGrad.addColorStop(1, '#0284c7');
+  ctx.fillStyle = blueGrad;
+  ctx.beginPath();
+  ctx.moveTo(-42, 4);
+  ctx.quadraticCurveTo(-24, -18, 10, -22);
+  ctx.lineTo(8, -11);
+  ctx.lineTo(-14, -4);
+  ctx.lineTo(-16, 19);
+  ctx.lineTo(-42, 18);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
+  ctx.beginPath();
+  ctx.moveTo(-26, -6);
+  ctx.quadraticCurveTo(-12, -14, 4, -18);
+  ctx.lineTo(2, -13);
+  ctx.quadraticCurveTo(-12, -10, -22, -3);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#8b5cf6';
+  ctx.strokeStyle = '#6d28d9';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(-2, 4.5, 5.2, 14, 2.5);
+  ctx.fill();
+  ctx.stroke();
+
   ctx.restore();
+
+  defineHullPath();
+  ctx.strokeStyle = '#ff8c24';
+  ctx.lineWidth = 2.7;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+}
+
+/**
+ * Top-Right Ship from IMG_3165.heic (4 Lasers):
+ * Long sleek rainbow-striped rocket with 4 sharp alternating lime-green & sky-blue front prongs,
+ * royal-purple triangular cockpit wedge, horizontal rainbow bands, coral-red outline & emerald tail!
+ */
+function drawRainbowQuadBody(ctx: CanvasRenderingContext2D, flicker: number): void {
+  if (flicker > 0) {
+    const fx = 34;
+    const fl = 22 * flicker;
+    ctx.fillStyle = '#ff47b6';
+    ctx.beginPath();
+    ctx.moveTo(fx, -11);
+    ctx.lineTo(fx + fl, -4);
+    ctx.lineTo(fx + fl * 1.25, 0);
+    ctx.lineTo(fx + fl, 5);
+    ctx.lineTo(fx, 11);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#38e8ff';
+    ctx.beginPath();
+    ctx.moveTo(fx, -6.5);
+    ctx.lineTo(fx + fl * 0.78, 0);
+    ctx.lineTo(fx, 6.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(fx, -3);
+    ctx.lineTo(fx + fl * 0.42, 0);
+    ctx.lineTo(fx, 3);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const prongs = [
+    { tipX: -39, tipY: -19, baseTopY: -22, baseBotY: -11, fill: '#4ade80' },
+    { tipX: -45, tipY: -6, baseTopY: -13, baseBotY: 0, fill: '#38bdf8' },
+    { tipX: -44, tipY: 7, baseTopY: 0, baseBotY: 13, fill: '#4ade80' },
+    { tipX: -38, tipY: 20, baseTopY: 11, baseBotY: 22, fill: '#38bdf8' },
+  ];
+  for (const p of prongs) {
+    ctx.fillStyle = p.fill;
+    ctx.strokeStyle = '#ff5c70';
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(p.tipX, p.tipY);
+    ctx.lineTo(-20, p.baseTopY);
+    ctx.lineTo(-20, p.baseBotY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.beginPath();
+    ctx.moveTo(p.tipX + 4, p.tipY);
+    ctx.lineTo(-22, (p.baseTopY + p.baseBotY) * 0.5 - 2);
+    ctx.lineTo(-22, (p.baseTopY + p.baseBotY) * 0.5 + 1);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const defineBodyPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(-21, -21);
+    ctx.quadraticCurveTo(0, -25, 24, -17);
+    ctx.quadraticCurveTo(35, -14, 36, 0);
+    ctx.quadraticCurveTo(35, 16, 22, 19);
+    ctx.quadraticCurveTo(-2, 22, -21, 19);
+    ctx.closePath();
+  };
+
+  ctx.save();
+  defineBodyPath();
+  ctx.clip();
+
+  const bands = [
+    { y: -26, h: 12, color: '#38bdf8' },
+    { y: -14, h: 9.5, color: '#4ade80' },
+    { y: -4.5, h: 9.5, color: '#ffe033' },
+    { y: 5, h: 8, color: '#38bdf8' },
+    { y: 13, h: 11, color: '#f472b6' },
+  ];
+  for (const b of bands) {
+    ctx.fillStyle = b.color;
+    ctx.fillRect(-24, b.y, 64, b.h);
+  }
+
+  const canopyGrad = ctx.createLinearGradient(-20, -24, 14, -4);
+  canopyGrad.addColorStop(0, '#c084fc');
+  canopyGrad.addColorStop(0.5, '#9333ea');
+  canopyGrad.addColorStop(1, '#6b21a8');
+  ctx.fillStyle = canopyGrad;
+  ctx.strokeStyle = '#ff5c70';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-22, -23);
+  ctx.lineTo(14, -17);
+  ctx.lineTo(-22, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.beginPath();
+  ctx.moveTo(-17, -18);
+  ctx.lineTo(3, -15);
+  ctx.lineTo(-17, -7);
+  ctx.closePath();
+  ctx.fill();
+
+  const tailGrad = ctx.createLinearGradient(24, -18, 36, 18);
+  tailGrad.addColorStop(0, '#4ade80');
+  tailGrad.addColorStop(0.5, '#22c55e');
+  tailGrad.addColorStop(1, '#15803d');
+  ctx.fillStyle = tailGrad;
+  ctx.beginPath();
+  ctx.ellipse(31, 0, 7.5, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+
+  defineBodyPath();
+  ctx.strokeStyle = '#ff5c70';
+  ctx.lineWidth = 2.6;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+}
+
+/**
+ * Bottom-Right Ship from IMG_3165.heic (1 Laser, Slower, x2.5 Score Challenge Ship):
+ * Bold rounded-wedge white/blue/teal cruiser with coral-red outlines, purple visor accent,
+ * turquoise nose blade, yellow L-stripe & purple-outlined red belly fin, and yellow rear emblem!
+ */
+function drawAceGliderBody(ctx: CanvasRenderingContext2D, flicker: number): void {
+  if (flicker > 0) {
+    const fx = 28;
+    const fl = 18 * flicker;
+    ctx.fillStyle = '#14b8a6';
+    ctx.beginPath();
+    ctx.moveTo(fx, -9);
+    ctx.lineTo(fx + fl, -3);
+    ctx.lineTo(fx + fl * 1.15, 2);
+    ctx.lineTo(fx + fl * 0.9, 9);
+    ctx.lineTo(fx, 11);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(fx, -4.5);
+    ctx.lineTo(fx + fl * 0.65, 1);
+    ctx.lineTo(fx, 6);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const defineCruiserPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(-42, 6);
+    ctx.lineTo(-10, -23);
+    ctx.quadraticCurveTo(4, -29, 17, -21);
+    ctx.lineTo(29, -15);
+    ctx.quadraticCurveTo(33, 6, 22, 24);
+    ctx.quadraticCurveTo(-4, 33, -28, 19);
+    ctx.closePath();
+  };
+
+  ctx.save();
+  defineCruiserPath();
+  ctx.clip();
+
+  const whiteGrad = ctx.createLinearGradient(0, -15, 0, 30);
+  whiteGrad.addColorStop(0, '#ffffff');
+  whiteGrad.addColorStop(1, '#dbeafe');
+  ctx.fillStyle = whiteGrad;
+  ctx.fillRect(-48, -32, 88, 68);
+
+  const cabinGrad = ctx.createLinearGradient(-16, -26, 16, -2);
+  cabinGrad.addColorStop(0, '#7dd3fc');
+  cabinGrad.addColorStop(0.55, '#38bdf8');
+  cabinGrad.addColorStop(1, '#0284c7');
+  ctx.fillStyle = cabinGrad;
+  ctx.beginPath();
+  ctx.moveTo(-18, -14);
+  ctx.lineTo(3, -29);
+  ctx.lineTo(20, -21);
+  ctx.lineTo(10, -2);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#8b5cf6';
+  ctx.beginPath();
+  ctx.moveTo(4, -18);
+  ctx.lineTo(15, -16);
+  ctx.lineTo(11, -7);
+  ctx.lineTo(2, -10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2.3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(5, -13.5);
+  ctx.lineTo(13.5, -12.5);
+  ctx.stroke();
+
+  const tealGrad = ctx.createLinearGradient(-42, 6, 14, -4);
+  tealGrad.addColorStop(0, '#2dd4bf');
+  tealGrad.addColorStop(0.6, '#14b8a6');
+  tealGrad.addColorStop(1, '#0d9488');
+  ctx.fillStyle = tealGrad;
+  ctx.beginPath();
+  ctx.moveTo(-44, 7);
+  ctx.lineTo(-17, -14);
+  ctx.lineTo(14, -2);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.beginPath();
+  ctx.moveTo(-34, 4);
+  ctx.lineTo(-16, -10);
+  ctx.lineTo(-12, -7);
+  ctx.lineTo(-27, 4);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 4.2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-17, 5);
+  ctx.lineTo(-19, 17);
+  ctx.lineTo(-4, 21);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ff5a3c';
+  ctx.strokeStyle = '#8b5cf6';
+  ctx.lineWidth = 1.9;
+  ctx.beginPath();
+  ctx.moveTo(-7, 7);
+  ctx.lineTo(2, 7);
+  ctx.lineTo(1, 21);
+  ctx.quadraticCurveTo(-8, 17, -6, 11);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(18, -9);
+  ctx.quadraticCurveTo(28, -9, 25, -2);
+  ctx.quadraticCurveTo(21, 5, 19, 1);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#ff5c6c';
+  ctx.lineWidth = 2.1;
+  ctx.beginPath();
+  ctx.moveTo(-18, -14);
+  ctx.lineTo(14, -2);
+  ctx.moveTo(19, -22);
+  ctx.lineTo(10, -2);
+  ctx.moveTo(14, -2);
+  ctx.lineTo(22, 24);
+  ctx.moveTo(-43, 6.5);
+  ctx.lineTo(14, -2);
+  ctx.stroke();
+
+  ctx.restore();
+
+  defineCruiserPath();
+  ctx.strokeStyle = '#ff5c6c';
+  ctx.lineWidth = 2.6;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
 }
 
 /**

@@ -52,7 +52,7 @@ body {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  z-index: 12;
+  z-index: 30;
 }
 
 .hud-left {
@@ -68,6 +68,31 @@ body {
   gap: 8px;
   margin-left: auto;
   flex-shrink: 0;
+}
+
+.back-btn {
+  pointer-events: auto;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  background: rgba(22, 8, 76, 0.82);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.back-btn:hover {
+  background: rgba(38, 18, 112, 0.9);
+}
+
+.back-btn:active {
+  transform: scale(0.95);
 }
 
 /* 10-Heart Pill */
@@ -150,6 +175,17 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.score-mult-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #1c1000;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  align-self: center;
+}
+
 .icon-btn {
   pointer-events: auto;
   display: inline-flex;
@@ -208,10 +244,29 @@ body {
   opacity: 0.4;
 }
 
+/* Ship Unlock Toast */
+.unlock-toast {
+  position: fixed;
+  top: max(68px, 10vh);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fde047 0%, #fb923c 100%);
+  color: #1e0a3c;
+  font-size: clamp(15px, 2.5vw, 20px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  box-shadow: 0 10px 30px rgba(251, 146, 60, 0.55);
+  z-index: 35;
+  white-space: nowrap;
+  animation: bannerPop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 /* Wave / Boss Warning Banner */
 .wave-banner {
   position: fixed;
-  top: max(84px, 14vh);
+  top: max(116px, 16vh);
   left: 50%;
   transform: translateX(-50%);
   padding: 12px 28px;
@@ -330,7 +385,7 @@ body {
 /* Title Screen */
 .title-header {
   text-align: center;
-  margin-bottom: 24px;
+  margin-bottom: 18px;
   max-width: min(720px, 92vw);
 }
 
@@ -360,15 +415,15 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   width: min(340px, 84vw);
-  margin-top: min(110px, 15vh);
+  margin-top: min(86px, 11vh);
 }
 
 .hero-btn {
   pointer-events: auto;
   width: 100%;
-  padding: 15px 24px;
+  padding: 14px 22px;
   border-radius: 18px;
   border: none;
   cursor: pointer;
@@ -412,10 +467,25 @@ body {
     0 14px 30px rgba(34, 197, 94, 0.45);
 }
 
+.ship-select-btn {
+  padding: 12px 20px;
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  color: #261200;
+  box-shadow:
+    0 5px 0 #b45309,
+    0 12px 24px rgba(245, 158, 11, 0.38);
+}
+
 .hero-btn-main {
-  font-size: clamp(20px, 3.2vw, 26px);
+  font-size: clamp(20px, 3.2vw, 25px);
   font-weight: 900;
   letter-spacing: 0.06em;
+}
+
+.hero-btn-sub-main {
+  font-size: clamp(16px, 2.6vw, 19px);
+  font-weight: 900;
+  letter-spacing: 0.05em;
 }
 
 .hero-btn-sub {
@@ -426,7 +496,7 @@ body {
 }
 
 .controls-hint {
-  margin: 18px 0 0;
+  margin: 16px 0 0;
   padding: 8px 18px;
   border-radius: 999px;
   background: rgba(14, 4, 52, 0.72);
@@ -455,6 +525,223 @@ body {
   font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.04em;
+}
+
+/* Ship Hangar Overlay (2x2 Grid matching IMG_3165.heic) */
+.hangar-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: max(70px, env(safe-area-inset-top) + 56px) 18px max(20px, env(safe-area-inset-bottom));
+  background: rgba(10, 2, 38, 0.62);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  pointer-events: auto;
+  overflow-y: auto;
+  z-index: 22;
+}
+
+.hangar-title {
+  margin: 0 0 14px;
+  font-size: clamp(22px, 3.8vw, 32px);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+.hangar-grid {
+  width: min(760px, 94vw);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ship-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 14px 15px;
+  border-radius: 22px;
+  background: rgba(20, 7, 72, 0.88);
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ship-card.unlocked {
+  cursor: pointer;
+}
+
+.ship-card.unlocked:hover {
+  transform: translateY(-3px);
+  border-color: rgba(56, 232, 255, 0.55);
+}
+
+.ship-card.unlocked:active {
+  transform: scale(0.97);
+}
+
+.ship-card.selected {
+  border-color: #38e8ff;
+  background: rgba(24, 16, 94, 0.94);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.48),
+    0 0 26px rgba(56, 232, 255, 0.36);
+}
+
+.ship-card.locked {
+  background: rgba(16, 6, 52, 0.72);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.ship-name {
+  font-size: clamp(15px, 2.3vw, 19px);
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.ship-art-wrap {
+  position: relative;
+  width: 100%;
+  height: clamp(84px, 15vh, 118px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ship-preview-canvas {
+  width: 170px;
+  height: 112px;
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+.ship-card.locked .ship-preview-canvas {
+  filter: brightness(0.42) saturate(0.45);
+}
+
+.padlock-badge {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.padlock-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: rgba(15, 6, 46, 0.84);
+  border: 2px solid rgba(255, 223, 94, 0.72);
+  color: #ffdf5e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.ship-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(12, 4, 42, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 12px;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.laser-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.laser-dot.rainbow {
+  background: conic-gradient(#22d3ee, #4ade80, #facc15, #e879f9, #22d3ee);
+}
+
+.chip-bonus {
+  background: rgba(250, 204, 21, 0.2);
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fde047;
+}
+
+.chip-slow {
+  background: rgba(45, 212, 191, 0.18);
+  border-color: rgba(45, 212, 191, 0.45);
+  color: #99f6e4;
+}
+
+.ship-action {
+  margin-top: 2px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.selected-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #38e8ff;
+  color: #071936;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.choose-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.lock-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(15, 6, 46, 0.8);
+  border: 1.5px solid rgba(255, 223, 94, 0.34);
+  color: #ffdf5e;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 /* Modal Cards (Pause, Victory, Game Over) */
@@ -575,7 +862,7 @@ body {
 .primary-btn,
 .secondary-btn {
   width: 100%;
-  padding: 14px 20px;
+  padding: 13px 20px;
   border-radius: 14px;
   font-family: inherit;
   font-size: 17px;
@@ -602,6 +889,13 @@ body {
   color: #f8fafc;
 }
 
+.secondary-btn.highlight-unlock {
+  border-color: #fde047;
+  background: rgba(250, 204, 21, 0.22);
+  color: #fef08a;
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.35);
+}
+
 .primary-btn:active,
 .secondary-btn:active {
   transform: scale(0.97);
@@ -618,7 +912,7 @@ body {
   font-weight: 700;
 }
 
-/* Compact 2x5 hearts layout on narrow mobile screens */
+/* Compact mobile responsive tweaks */
 @media (max-width: 620px) {
   .hearts {
     display: grid;
@@ -650,5 +944,14 @@ body {
     height: 36px;
     padding: 0 10px;
     font-size: 12px;
+  }
+
+  .hangar-grid {
+    gap: 10px;
+  }
+
+  .ship-card {
+    padding: 10px 10px 12px;
+    border-radius: 16px;
   }
 }

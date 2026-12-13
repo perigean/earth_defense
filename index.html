@@ -32,10 +32,17 @@
           </div>
         </div>
 
+        <button id="hangar-back-btn" class="back-btn hidden" type="button">← もどる</button>
+
         <div class="top-right">
           <div id="hud-score" class="score-pill hidden">
             <span id="score-label" class="score-label">スコア</span>
             <span id="score-value" class="score-value">0</span>
+            <span id="score-mult-badge" class="score-mult-badge hidden">×2.5</span>
+          </div>
+          <div id="hangar-best" class="score-pill hidden">
+            <span id="hangar-best-label" class="score-label">ベスト</span>
+            <span id="hangar-best-value" class="score-value">0</span>
           </div>
           <button id="sound-btn" class="icon-btn" type="button" aria-label="おと ON">
             <svg id="sound-icon-on" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -80,6 +87,9 @@
         </div>
       </div>
 
+      <!-- Ship Unlock Toast -->
+      <div id="unlock-toast" class="unlock-toast hidden" aria-live="polite"></div>
+
       <!-- Wave / Boss Warning Banner -->
       <div id="wave-banner" class="wave-banner hidden" aria-live="polite">
         <span id="wave-banner-text"></span>
@@ -111,6 +121,9 @@
           <button id="start-btn" class="hero-btn start-btn" type="button">
             <span id="start-btn-label" class="hero-btn-main">スタート</span>
           </button>
+          <button id="ship-select-btn" class="hero-btn ship-select-btn" type="button">
+            <span id="ship-select-label" class="hero-btn-sub-main">🚀 のりものをえらぶ</span>
+          </button>
         </div>
 
         <p id="controls-hint" class="controls-hint"></p>
@@ -118,6 +131,12 @@
           <span id="title-best" class="title-stat-pill hidden"></span>
           <span id="title-cleared" class="title-stat-pill hidden"></span>
         </div>
+      </div>
+
+      <!-- Ship Hangar Overlay (2x2 Grid matching IMG_3165.heic!) -->
+      <div id="hangar-overlay" class="hangar-overlay hidden">
+        <h2 id="hangar-title" class="hangar-title">のりものをえらぶ</h2>
+        <div id="hangar-grid" class="hangar-grid"></div>
       </div>
 
       <!-- Pause Overlay -->
@@ -164,6 +183,7 @@
           </div>
           <div class="modal-actions">
             <button id="next-stage-btn" class="primary-btn victory-btn" type="button">つぎのステージへ</button>
+            <button id="victory-ships-btn" class="secondary-btn" type="button">のりものをえらぶ</button>
             <button id="victory-title-btn" class="secondary-btn" type="button">タイトルへ</button>
           </div>
         </div>
@@ -186,6 +206,7 @@
           </div>
           <div class="modal-actions">
             <button id="retry-stage-btn" class="primary-btn" type="button">このステージをもういちど</button>
+            <button id="go-ships-btn" class="secondary-btn" type="button">のりものをえらぶ</button>
             <button id="replay-btn" class="secondary-btn" type="button">はじめから</button>
             <button id="title-btn" class="secondary-btn" type="button">タイトルへ</button>
           </div>

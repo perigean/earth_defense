@@ -6,6 +6,16 @@ export interface Translations {
   start: string;
   continueRun: string;
   newGame: string;
+  chooseShipBtn: string;
+  hangarTitle: string;
+  select: string;
+  selected: string;
+  back: string;
+  unlockAt: (score: number) => string;
+  lasers: (count: number) => string;
+  slowTag: string;
+  scoreBonusTag: (mult: number) => string;
+  unlockedToast: (shipName: string) => string;
   controlsHint: string;
   score: string;
   best: string;
@@ -43,6 +53,16 @@ const STRINGS: Record<Lang, Translations> = {
     start: 'スタート',
     continueRun: 'つづきから',
     newGame: 'はじめから',
+    chooseShipBtn: 'のりものをえらぶ',
+    hangarTitle: 'のりものをえらぶ',
+    select: 'えらぶ',
+    selected: 'せんたくちゅう',
+    back: 'もどる',
+    unlockAt: (n) => `${n.toLocaleString()} てんでかいほう`,
+    lasers: (n) => `レーザー ×${n}`,
+    slowTag: 'ゆっくり',
+    scoreBonusTag: (m) => `スコア ×${m}`,
+    unlockedToast: (name) => `✨ ${name} が かいほう！`,
     controlsHint: 'ドラッグしていどう ・ タップではっしゃ',
     score: 'スコア',
     best: 'ベスト',
@@ -78,6 +98,16 @@ const STRINGS: Record<Lang, Translations> = {
     start: 'START',
     continueRun: 'CONTINUE',
     newGame: 'NEW GAME',
+    chooseShipBtn: 'CHOOSE SHIP',
+    hangarTitle: 'CHOOSE SHIP',
+    select: 'SELECT',
+    selected: 'SELECTED',
+    back: 'BACK',
+    unlockAt: (n) => `Score ${n.toLocaleString()}`,
+    lasers: (n) => `${n} ${n === 1 ? 'Laser' : 'Lasers'}`,
+    slowTag: 'Slow',
+    scoreBonusTag: (m) => `Score ×${m}`,
+    unlockedToast: (name) => `✨ ${name} Unlocked!`,
     controlsHint: 'Drag to fly · Tap to shoot lasers',
     score: 'SCORE',
     best: 'BEST',
