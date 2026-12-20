@@ -527,16 +527,16 @@ body {
   letter-spacing: 0.04em;
 }
 
-/* Ship Hangar Overlay (2x2 Grid matching IMG_3165.heic) */
+/* Ship Hangar Overlay (7 regular ships + featured Mega Titan showcase card) */
 .hangar-overlay {
   position: fixed;
   inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: max(70px, env(safe-area-inset-top) + 56px) 18px max(20px, env(safe-area-inset-bottom));
-  background: rgba(10, 2, 38, 0.62);
+  justify-content: flex-start;
+  padding: max(66px, env(safe-area-inset-top) + 54px) 16px max(24px, env(safe-area-inset-bottom));
+  background: rgba(10, 2, 38, 0.64);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   pointer-events: auto;
@@ -545,33 +545,63 @@ body {
 }
 
 .hangar-title {
-  margin: 0 0 14px;
-  font-size: clamp(22px, 3.8vw, 32px);
+  margin: auto 0 12px;
+  font-size: clamp(21px, 3.4vw, 30px);
   font-weight: 900;
   letter-spacing: 0.06em;
   color: #ffffff;
   text-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  flex-shrink: 0;
 }
 
 .hangar-grid {
-  width: min(760px, 94vw);
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  width: min(980px, 96vw);
+  margin: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
 }
 
 .ship-card {
   position: relative;
+  flex: 1 1 205px;
+  max-width: 235px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 14px 14px 15px;
-  border-radius: 22px;
+  gap: 7px;
+  padding: 12px 12px 13px;
+  border-radius: 20px;
   background: rgba(20, 7, 72, 0.88);
   border: 2px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
   transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ship-card.mega-card {
+  flex: 1 1 100%;
+  max-width: 730px;
+  padding: 14px 20px;
+  border-color: rgba(34, 255, 102, 0.36);
+  background: linear-gradient(135deg, rgba(18, 22, 76, 0.92) 0%, rgba(16, 46, 56, 0.9) 100%);
+}
+
+.mega-card-body {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+
+.mega-card-info {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
 }
 
 .ship-card.unlocked {
@@ -595,34 +625,55 @@ body {
     0 0 26px rgba(56, 232, 255, 0.36);
 }
 
+.ship-card.mega-card.selected {
+  border-color: #22ff66;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.5),
+    0 0 30px rgba(34, 255, 102, 0.42);
+}
+
 .ship-card.locked {
   background: rgba(16, 6, 52, 0.72);
   border-color: rgba(255, 255, 255, 0.1);
 }
 
 .ship-name {
-  font-size: clamp(15px, 2.3vw, 19px);
+  font-size: clamp(14px, 2vw, 17px);
   font-weight: 900;
   color: #ffffff;
   letter-spacing: 0.04em;
   text-align: center;
 }
 
+.ship-card.mega-card .ship-name {
+  font-size: clamp(17px, 2.5vw, 22px);
+}
+
 .ship-art-wrap {
   position: relative;
   width: 100%;
-  height: clamp(84px, 15vh, 118px);
+  height: clamp(78px, 12vh, 102px);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+.ship-card.mega-card .ship-art-wrap {
+  flex: 1.25;
+  height: clamp(106px, 16vh, 134px);
+}
+
 .ship-preview-canvas {
-  width: 170px;
-  height: 112px;
+  width: 168px;
+  height: 102px;
   max-width: 100%;
   max-height: 100%;
   display: block;
+}
+
+.ship-card.mega-card .ship-preview-canvas {
+  width: 244px;
+  height: 132px;
 }
 
 .ship-card.locked .ship-preview-canvas {
@@ -639,8 +690,8 @@ body {
 }
 
 .padlock-circle {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
   background: rgba(15, 6, 46, 0.84);
   border: 2px solid rgba(255, 223, 94, 0.72);
@@ -655,18 +706,18 @@ body {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .stat-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 10px;
+  padding: 3px 9px;
   border-radius: 999px;
   background: rgba(12, 4, 42, 0.75);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
   color: #e2e8f0;
 }
@@ -692,6 +743,18 @@ body {
   background: rgba(45, 212, 191, 0.18);
   border-color: rgba(45, 212, 191, 0.45);
   color: #99f6e4;
+}
+
+.chip-fast {
+  background: rgba(255, 115, 21, 0.22);
+  border-color: rgba(255, 146, 60, 0.58);
+  color: #fed7aa;
+}
+
+.chip-mega {
+  background: rgba(34, 255, 102, 0.2);
+  border-color: rgba(34, 255, 102, 0.58);
+  color: #86efac;
 }
 
 .ship-action {
@@ -951,7 +1014,20 @@ body {
   }
 
   .ship-card {
-    padding: 10px 10px 12px;
+    flex: 1 1 calc(50% - 10px);
+    max-width: calc(50% - 5px);
+    padding: 10px 9px 11px;
     border-radius: 16px;
+  }
+
+  .ship-card.mega-card {
+    flex: 1 1 100%;
+    max-width: 100%;
+    padding: 12px 12px 13px;
+  }
+
+  .mega-card-body {
+    flex-direction: column;
+    gap: 8px;
   }
 }

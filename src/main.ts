@@ -396,8 +396,8 @@ function renderHearts(): void {
 function renderShipPreviewCanvas(cfg: ShipConfig): HTMLCanvasElement {
   const preview = document.createElement('canvas');
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const cssW = 170;
-  const cssH = 112;
+  const cssW = cfg.isMega ? 244 : 168;
+  const cssH = cfg.isMega ? 132 : 102;
   preview.width = Math.round(cssW * dpr);
   preview.height = Math.round(cssH * dpr);
   preview.className = 'ship-preview-canvas';
@@ -405,8 +405,8 @@ function renderShipPreviewCanvas(cfg: ShipConfig): HTMLCanvasElement {
   const pctx = preview.getContext('2d')!;
   pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  const previewSize = 72 * Math.min(1.12, cfg.sizeScale);
-  drawPlayerShip(pctx, cssW * 0.52, cssH * 0.52, 0, previewSize, 0.9, cfg, 0, false, 0, true);
+  const previewSize = cfg.isMega ? 104 : 66 * Math.min(1.06, cfg.sizeScale);
+  drawPlayerShip(pctx, cssW * 0.54, cssH * 0.51, 0, previewSize, 0.9, cfg, 0, false, 0, true);
   return preview;
 }
 
@@ -442,6 +442,7 @@ function renderHangar(): void {
     const card = document.createElement('div');
     card.className = [
       'ship-card',
+      cfg.isMega ? 'mega-card' : '',
       unlocked ? 'unlocked' : 'locked',
       isSelected ? 'selected' : '',
     ]
@@ -452,7 +453,6 @@ function renderHangar(): void {
     const nameEl = document.createElement('div');
     nameEl.className = 'ship-name';
     nameEl.textContent = getShipName(cfg);
-    card.appendChild(nameEl);
 
     const artWrap = document.createElement('div');
     artWrap.className = 'ship-art-wrap';
@@ -467,7 +467,6 @@ function renderHangar(): void {
       lockWrap.appendChild(circle);
       artWrap.appendChild(lockWrap);
     }
-    card.appendChild(artWrap);
 
     const meta = document.createElement('div');
     meta.className = 'ship-meta';
@@ -484,6 +483,20 @@ function renderHangar(): void {
     laserChip.appendChild(document.createTextNode(strings.lasers(cfg.laserCount)));
     meta.appendChild(laserChip);
 
+    if (cfg.isMega) {
+      const megaChip = document.createElement('span');
+      megaChip.className = 'stat-chip chip-mega';
+      megaChip.textContent = strings.megaTag;
+      meta.appendChild(megaChip);
+    }
+
+    if (cfg.isFast) {
+      const fastChip = document.createElement('span');
+      fastChip.className = 'stat-chip chip-fast';
+      fastChip.textContent = strings.fastTag;
+      meta.appendChild(fastChip);
+    }
+
     if (cfg.isSlowChallenge) {
       const slowChip = document.createElement('span');
       slowChip.className = 'stat-chip chip-slow';
@@ -497,8 +510,6 @@ function renderHangar(): void {
       bonusChip.textContent = strings.scoreBonusTag(cfg.scoreMultiplier);
       meta.appendChild(bonusChip);
     }
-
-    card.appendChild(meta);
 
     const action = document.createElement('div');
     action.className = 'ship-action';
@@ -518,7 +529,24 @@ function renderHangar(): void {
       choosePill.textContent = strings.select;
       action.appendChild(choosePill);
     }
-    card.appendChild(action);
+
+    if (cfg.isMega) {
+      const body = document.createElement('div');
+      body.className = 'mega-card-body';
+      const info = document.createElement('div');
+      info.className = 'mega-card-info';
+      info.appendChild(nameEl);
+      info.appendChild(meta);
+      info.appendChild(action);
+      body.appendChild(artWrap);
+      body.appendChild(info);
+      card.appendChild(body);
+    } else {
+      card.appendChild(nameEl);
+      card.appendChild(artWrap);
+      card.appendChild(meta);
+      card.appendChild(action);
+    }
 
     if (unlocked) {
       card.addEventListener('click', (e) => {
@@ -1585,9 +1613,9 @@ function updatePlaying(dt: number, state: ReturnType<InputManager['poll']>): voi
   ship.tiltAngle += (targetTilt - ship.tiltAngle) * Math.min(1, 14 * dt);
 
   const shipSize = getShipDrawSize();
-  const padX = shipSize * 0.65;
-  const padTop = Math.max(76, shipSize * 0.72);
-  const padBottom = shipSize * 0.65;
+  const padX = Math.min(width * 0.14, shipSize * 0.56);
+  const padTop = Math.max(76, Math.min(height * 0.16, shipSize * 0.56));
+  const padBottom = Math.min(height * 0.14, shipSize * 0.54);
   ship.x = Math.min(Math.max(ship.x, padX), width - padX);
   ship.y = Math.min(Math.max(ship.y, padTop), height - padBottom);
 
@@ -1608,7 +1636,7 @@ function updatePlaying(dt: number, state: ReturnType<InputManager['poll']>): voi
         life: 2.0,
         fromPlayer: true,
         damage: currentShipCfg.laserDamage,
-        thickness: currentShipCfg.laserCount >= 4 ? 4.4 : 5.2,
+        thickness: currentShipCfg.laserCount >= 7 ? 4.0 : currentShipCfg.laserCount >= 4 ? 4.4 : 5.2,
         color: c.laserColor ?? currentShipCfg.laserColor,
         glow: c.laserGlow ?? currentShipCfg.laserGlow,
         core: c.laserCore ?? currentShipCfg.laserCore,
@@ -1668,7 +1696,8 @@ function updatePlaying(dt: number, state: ReturnType<InputManager['poll']>): voi
 
 function drawTitleDiorama(): void {
   const minSide = Math.min(width, height);
-  const shipSize = Math.max(58, Math.min(82, minSide * 0.11)) * currentShipCfg.sizeScale;
+  const shipSize =
+    Math.max(58, Math.min(82, minSide * 0.11)) * Math.min(1.42, currentShipCfg.sizeScale);
 
   // Currently selected player ship hovering heroically on the right side
   const shipX = width * 0.78;

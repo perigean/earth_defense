@@ -14,6 +14,8 @@ export interface Translations {
   unlockAt: (score: number) => string;
   lasers: (count: number) => string;
   slowTag: string;
+  fastTag: string;
+  megaTag: string;
   scoreBonusTag: (mult: number) => string;
   unlockedToast: (shipName: string) => string;
   controlsHint: string;
@@ -61,6 +63,8 @@ const STRINGS: Record<Lang, Translations> = {
     unlockAt: (n) => `${n.toLocaleString()} てんでかいほう`,
     lasers: (n) => `レーザー ×${n}`,
     slowTag: 'ゆっくり',
+    fastTag: 'はやい！',
+    megaTag: 'ビッグシップ！',
     scoreBonusTag: (m) => `スコア ×${m}`,
     unlockedToast: (name) => `✨ ${name} が かいほう！`,
     controlsHint: 'ドラッグしていどう ・ タップではっしゃ',
@@ -106,6 +110,8 @@ const STRINGS: Record<Lang, Translations> = {
     unlockAt: (n) => `Score ${n.toLocaleString()}`,
     lasers: (n) => `${n} ${n === 1 ? 'Laser' : 'Lasers'}`,
     slowTag: 'Slow',
+    fastTag: 'Fast!',
+    megaTag: 'BIG SHIP!',
     scoreBonusTag: (m) => `Score ×${m}`,
     unlockedToast: (name) => `✨ ${name} Unlocked!`,
     controlsHint: 'Drag to fly · Tap to shoot lasers',

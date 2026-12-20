@@ -1,4 +1,12 @@
-export type ShipId = 'earth-fighter' | 'rainbow-quad' | 'tri-striker' | 'ace-glider';
+export type ShipId =
+  | 'earth-fighter'
+  | 'tri-striker'
+  | 'ace-glider'
+  | 'red-fortress'
+  | 'rainbow-quad'
+  | 'red-viper'
+  | 'gold-wing'
+  | 'mega-titan';
 
 export interface CannonSpec {
   /** Normalized X offset relative to ship draw size (negative = front/left) */
@@ -27,6 +35,8 @@ export interface ShipConfig {
   laserCount: number;
   scoreMultiplier: number;
   isSlowChallenge?: boolean;
+  isFast?: boolean;
+  isMega?: boolean;
   sizeScale: number;
   hitRadiusScale: number;
   laserColor: string;
@@ -37,11 +47,17 @@ export interface ShipConfig {
 }
 
 /**
- * 4 player ships matching the 2x2 grid in IMG_3165.heic:
- * - Top-Left: Earth Fighter (Starter, 1 blue laser)
- * - Top-Right: Rainbow Quad (4 rainbow lasers)
- * - Bottom-Left: Tri-Striker (3 orange-gold lasers)
- * - Bottom-Right: Ace Glider (1 teal laser, slower, x2.5 bonus score!)
+ * Full 8-ship fleet inspired by both sheets of concept art:
+ * Sheet 1 (IMG_3165.heic):
+ * - Earth Fighter (Starter, 1 blue laser)
+ * - Tri-Striker (3 orange-gold lasers)
+ * - Ace Glider (1 teal laser, slower, x2.5 bonus score!)
+ * - Rainbow Quad (4 rainbow lasers)
+ * Sheet 2 (image.png):
+ * - Red Striker (top-left red ship, 3 orange lasers)
+ * - Red Viper (bottom-right sleek red ship, 3 fast orange lasers)
+ * - Gold Wing (gold ship, 3 gold lasers, x1.5 score bonus)
+ * - Mega Titan (big multi-color ship, 7 green lasers!)
  */
 export const SHIPS: ShipConfig[] = [
   {
@@ -63,6 +79,75 @@ export const SHIPS: ShipConfig[] = [
     laserCore: '#e8fbff',
     muzzleColor: '#7be8ff',
     cannons: [{ x: -0.72, y: 0.03, angle: Math.PI }],
+  },
+  {
+    id: 'tri-striker',
+    nameJa: 'トリプルファイター',
+    nameEn: 'Tri-Striker',
+    unlockScore: 600,
+    speed: 400,
+    dragSpeedCap: null,
+    fireCooldown: 0.15,
+    laserSpeed: 870,
+    laserDamage: 1,
+    laserCount: 3,
+    scoreMultiplier: 1,
+    sizeScale: 1.06,
+    hitRadiusScale: 0.36,
+    laserColor: '#ff9f1c',
+    laserGlow: 'rgba(255, 159, 28, 0.56)',
+    laserCore: '#fff8db',
+    muzzleColor: '#ffd166',
+    cannons: [
+      { x: -0.45, y: -0.44, angle: Math.PI + 0.04 },
+      { x: -0.72, y: 0.02, angle: Math.PI },
+      { x: -0.45, y: 0.44, angle: Math.PI - 0.04 },
+    ],
+  },
+  {
+    id: 'ace-glider',
+    nameJa: 'チャレンジシップ',
+    nameEn: 'Ace Glider',
+    unlockScore: 1000,
+    speed: 245,
+    dragSpeedCap: 330,
+    fireCooldown: 0.21,
+    laserSpeed: 760,
+    laserDamage: 1,
+    laserCount: 1,
+    scoreMultiplier: 2.5,
+    isSlowChallenge: true,
+    sizeScale: 1.18,
+    hitRadiusScale: 0.38,
+    laserColor: '#14f1d9',
+    laserGlow: 'rgba(20, 241, 217, 0.58)',
+    laserCore: '#e6fffb',
+    muzzleColor: '#5eead4',
+    cannons: [{ x: -0.76, y: 0.1, angle: Math.PI }],
+  },
+  {
+    id: 'red-fortress',
+    nameJa: 'レッドトリプル',
+    nameEn: 'Red Striker',
+    unlockScore: 1400,
+    speed: 395,
+    dragSpeedCap: null,
+    fireCooldown: 0.135,
+    laserSpeed: 890,
+    laserDamage: 1,
+    laserCount: 3,
+    scoreMultiplier: 1,
+    sizeScale: 1.04,
+    hitRadiusScale: 0.36,
+    laserColor: '#ff7a18',
+    laserGlow: 'rgba(255, 122, 24, 0.58)',
+    laserCore: '#fff3d6',
+    muzzleColor: '#ffb347',
+    cannons: [
+      { x: -0.58, y: -0.34, angle: Math.PI },
+      { x: -0.42, y: 0, angle: Math.PI },
+      { x: -0.58, y: 0.24, angle: Math.PI },
+    ],
   },
   {
     id: 'rainbow-quad',
@@ -118,49 +203,82 @@ export const SHIPS: ShipConfig[] = [
     ],
   },
   {
-    id: 'tri-striker',
-    nameJa: 'トリプルファイター',
-    nameEn: 'Tri-Striker',
-    unlockScore: 600,
-    speed: 400,
+    id: 'red-viper',
+    nameJa: 'レッドバイパー',
+    nameEn: 'Red Viper',
+    unlockScore: 2600,
+    speed: 445,
     dragSpeedCap: null,
-    fireCooldown: 0.15,
-    laserSpeed: 870,
+    fireCooldown: 0.125,
+    laserSpeed: 960,
     laserDamage: 1,
     laserCount: 3,
     scoreMultiplier: 1,
-    sizeScale: 1.06,
-    hitRadiusScale: 0.36,
-    laserColor: '#ff9f1c',
-    laserGlow: 'rgba(255, 159, 28, 0.56)',
-    laserCore: '#fff8db',
-    muzzleColor: '#ffd166',
+    isFast: true,
+    sizeScale: 1.12,
+    hitRadiusScale: 0.34,
+    laserColor: '#ff7315',
+    laserGlow: 'rgba(255, 115, 21, 0.6)',
+    laserCore: '#fff4d2',
+    muzzleColor: '#ffae42',
     cannons: [
-      { x: -0.45, y: -0.44, angle: Math.PI + 0.04 },
-      { x: -0.72, y: 0.02, angle: Math.PI },
-      { x: -0.45, y: 0.44, angle: Math.PI - 0.04 },
+      { x: -0.66, y: -0.38, angle: Math.PI },
+      { x: -0.82, y: 0.02, angle: Math.PI },
+      { x: -0.76, y: 0.38, angle: Math.PI },
     ],
   },
   {
-    id: 'ace-glider',
-    nameJa: 'チャレンジシップ',
-    nameEn: 'Ace Glider',
-    unlockScore: 1000,
-    speed: 245,
-    dragSpeedCap: 330,
-    fireCooldown: 0.21,
-    laserSpeed: 760,
+    id: 'gold-wing',
+    nameJa: 'ゴールドウィング',
+    nameEn: 'Gold Wing',
+    unlockScore: 3500,
+    speed: 410,
+    dragSpeedCap: null,
+    fireCooldown: 0.14,
+    laserSpeed: 910,
     laserDamage: 1,
-    laserCount: 1,
-    scoreMultiplier: 2.5,
-    isSlowChallenge: true,
-    sizeScale: 1.18,
-    hitRadiusScale: 0.38,
-    laserColor: '#14f1d9',
-    laserGlow: 'rgba(20, 241, 217, 0.58)',
-    laserCore: '#e6fffb',
-    muzzleColor: '#5eead4',
-    cannons: [{ x: -0.76, y: 0.1, angle: Math.PI }],
+    laserCount: 3,
+    scoreMultiplier: 1.5,
+    sizeScale: 1.12,
+    hitRadiusScale: 0.36,
+    laserColor: '#ffd700',
+    laserGlow: 'rgba(255, 215, 0, 0.62)',
+    laserCore: '#fffce0',
+    muzzleColor: '#ffe966',
+    cannons: [
+      { x: -0.44, y: -0.5, angle: Math.PI + 0.035 },
+      { x: -0.68, y: 0.04, angle: Math.PI },
+      { x: -0.44, y: 0.48, angle: Math.PI - 0.035 },
+    ],
+  },
+  {
+    id: 'mega-titan',
+    nameJa: 'メガタイタン',
+    nameEn: 'Mega Titan',
+    unlockScore: 5000,
+    speed: 375,
+    dragSpeedCap: null,
+    fireCooldown: 0.145,
+    laserSpeed: 920,
+    laserDamage: 1,
+    laserCount: 7,
+    scoreMultiplier: 1,
+    isMega: true,
+    sizeScale: 1.82,
+    hitRadiusScale: 0.42,
+    laserColor: '#22ff66',
+    laserGlow: 'rgba(34, 255, 102, 0.6)',
+    laserCore: '#ecfff2',
+    muzzleColor: '#86efac',
+    cannons: [
+      { x: -0.64, y: -0.52, angle: Math.PI + 0.045 },
+      { x: -0.68, y: -0.37, angle: Math.PI + 0.03 },
+      { x: -0.62, y: -0.18, angle: Math.PI + 0.015 },
+      { x: -0.54, y: 0.0, angle: Math.PI },
+      { x: -0.6, y: 0.17, angle: Math.PI - 0.015 },
+      { x: -0.68, y: 0.38, angle: Math.PI - 0.03 },
+      { x: -0.7, y: 0.52, angle: Math.PI - 0.045 },
+    ],
   },
 ];
 

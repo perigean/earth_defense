@@ -245,6 +245,18 @@ export function drawPlayerShip(
     case 'ace-glider':
       drawAceGliderBody(ctx, flicker);
       break;
+    case 'red-fortress':
+      drawRedFortressBody(ctx, flicker);
+      break;
+    case 'gold-wing':
+      drawGoldWingBody(ctx, flicker);
+      break;
+    case 'red-viper':
+      drawRedViperBody(ctx, flicker);
+      break;
+    case 'mega-titan':
+      drawMegaTitanBody(ctx, flicker);
+      break;
     case 'earth-fighter':
     default:
       drawEarthFighterBody(ctx, flicker, shipCfg.laserColor);
@@ -848,6 +860,599 @@ function drawAceGliderBody(ctx: CanvasRenderingContext2D, flicker: number): void
   defineCruiserPath();
   ctx.strokeStyle = '#ff5c6c';
   ctx.lineWidth = 2.6;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+}
+
+/**
+ * Top-Left Red Ship from image.png (3 Orange Lasers):
+ * Chunky vertical crimson-red fortress hull with 2 forward cyan/turquoise triangular blades
+ * and 3 stacked glowing red-and-yellow thrusters along the right back edge.
+ */
+function drawRedFortressBody(ctx: CanvasRenderingContext2D, flicker: number): void {
+  // 1. Three stacked glowing rounded thrusters on the right (+X)
+  const thrusters = [
+    { y: -17, rx: 12, ry: 7.5 },
+    { y: 1, rx: 18, ry: 10.5 },
+    { y: 17, rx: 14, ry: 7 },
+  ];
+  for (const th of thrusters) {
+    const f = flicker > 0 ? flicker : 0.85;
+    const tx = 17;
+    const len = th.rx * f;
+
+    // Outer red flame dome
+    ctx.fillStyle = '#ff334b';
+    ctx.strokeStyle = '#b91c1c';
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(tx, th.y - th.ry);
+    ctx.quadraticCurveTo(tx + len * 1.25, th.y - th.ry * 0.65, tx + len * 1.15, th.y);
+    ctx.quadraticCurveTo(tx + len * 1.25, th.y + th.ry * 0.65, tx, th.y + th.ry);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner bright yellow thruster core
+    ctx.fillStyle = '#ffe033';
+    ctx.beginPath();
+    ctx.moveTo(tx, th.y - th.ry * 0.48);
+    ctx.quadraticCurveTo(tx + len * 0.8, th.y, tx, th.y + th.ry * 0.48);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 2. Two sharp forward-pointing cyan/turquoise triangular nose blades (-X)
+  const drawCyanBlade = (tipX: number, tipY: number, topY: number, botY: number) => {
+    const grad = ctx.createLinearGradient(tipX, topY, -14, botY);
+    grad.addColorStop(0, '#5eead4');
+    grad.addColorStop(0.55, '#2dd4bf');
+    grad.addColorStop(1, '#0d9488');
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = '#ff3b4e';
+    ctx.lineWidth = 2.2;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(-14, topY);
+    ctx.lineTo(-14, botY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Specular blade gleam
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.beginPath();
+    ctx.moveTo(tipX + 4, tipY);
+    ctx.lineTo(-16, (topY + botY) * 0.5 - 2);
+    ctx.lineTo(-16, (topY + botY) * 0.5 + 1);
+    ctx.closePath();
+    ctx.fill();
+  };
+  drawCyanBlade(-35, -20.5, -25, -13);
+  drawCyanBlade(-35, 14.5, 8, 20.5);
+
+  // Center orange cannon port between the two cyan prongs
+  ctx.fillStyle = '#ff7a18';
+  ctx.strokeStyle = '#991b1b';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.roundRect(-24, -4, 11, 8, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  // 3. Bold vertical crimson-red main hull block
+  const hullGrad = ctx.createLinearGradient(-16, -26, 18, 26);
+  hullGrad.addColorStop(0, '#ff4d5a');
+  hullGrad.addColorStop(0.5, '#ef233c');
+  hullGrad.addColorStop(1, '#b91c1c');
+  ctx.fillStyle = hullGrad;
+  ctx.strokeStyle = '#ff6b78';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.roundRect(-16, -26, 34, 52, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  // Vertical red armor panel stripes matching image.png
+  ctx.strokeStyle = 'rgba(127, 29, 29, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-4, -24);
+  ctx.lineTo(-4, 24);
+  ctx.moveTo(7, -24);
+  ctx.lineTo(7, 24);
+  ctx.stroke();
+
+  // Crisp glossy highlight bar
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+  ctx.beginPath();
+  ctx.roundRect(-11, -21, 4.5, 42, 2);
+  ctx.fill();
+}
+
+/**
+ * Middle-Left Gold Ship from image.png (3 Gold Lasers, x1.5 Score):
+ * Metallic gold hull with swept upper & lower gold wing-cannon stalks,
+ * glossy sky-blue sloped cockpit canopy, pointed nose, and 3 glowing red-gold thrusters!
+ */
+function drawGoldWingBody(ctx: CanvasRenderingContext2D, flicker: number): void {
+  const drawMiniFlame = (fx: number, fy: number, scale: number) => {
+    const f = (flicker > 0 ? flicker : 0.85) * scale;
+    const fl = 15 * f;
+    ctx.fillStyle = '#ff3b4e';
+    ctx.strokeStyle = '#b91c1c';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(fx, fy - 5.5 * scale);
+    ctx.quadraticCurveTo(fx + fl * 1.2, fy - 4 * scale, fx + fl * 1.1, fy);
+    ctx.quadraticCurveTo(fx + fl * 1.2, fy + 4 * scale, fx, fy + 5.5 * scale);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffe838';
+    ctx.beginPath();
+    ctx.moveTo(fx, fy - 2.6 * scale);
+    ctx.quadraticCurveTo(fx + fl * 0.72, fy, fx, fy + 2.6 * scale);
+    ctx.closePath();
+    ctx.fill();
+  };
+
+  // 1. Three glowing red-and-gold rear thrusters (top wing, center hull, bottom wing)
+  drawMiniFlame(10, -17, 0.85);
+  drawMiniFlame(23, 2, 1.0);
+  drawMiniFlame(12, 19, 0.8);
+
+  const goldGrad = ctx.createLinearGradient(-34, -34, 24, 34);
+  goldGrad.addColorStop(0, '#fef08a');
+  goldGrad.addColorStop(0.32, '#f5c542');
+  goldGrad.addColorStop(0.68, '#d49b1a');
+  goldGrad.addColorStop(1, '#9a6b08');
+
+  // 2. Tall swept-back upper gold wing stalk + forward cannon pod
+  ctx.fillStyle = goldGrad;
+  ctx.strokeStyle = '#854d0e';
+  ctx.lineWidth = 2.1;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-14, -9);
+  ctx.lineTo(-1, -33);
+  ctx.lineTo(-22, -33);
+  ctx.quadraticCurveTo(-29, -31, -24, -25.5);
+  ctx.lineTo(-9, -24);
+  ctx.lineTo(10, -30);
+  ctx.lineTo(6, -10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Glowing gold emitter tip on top cannon
+  ctx.fillStyle = '#fff9c4';
+  ctx.beginPath();
+  ctx.arc(-26, -29.5, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 3. Swept-back lower gold wing stalk + forward blocky cannon pod
+  ctx.fillStyle = goldGrad;
+  ctx.strokeStyle = '#854d0e';
+  ctx.beginPath();
+  ctx.moveTo(-8, 12);
+  ctx.lineTo(6, 22);
+  ctx.lineTo(-25, 22);
+  ctx.lineTo(-27, 32);
+  ctx.lineTo(14, 32);
+  ctx.lineTo(14, 21);
+  ctx.lineTo(2, 11);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Glowing gold emitter tip on bottom cannon
+  ctx.fillStyle = '#fff9c4';
+  ctx.beginPath();
+  ctx.arc(-26, 28, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 4. Central sloped gold fuselage + pointed gold nose cone
+  ctx.fillStyle = goldGrad;
+  ctx.strokeStyle = '#854d0e';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(-41, 2.5);
+  ctx.lineTo(-18, -12);
+  ctx.lineTo(18, -13);
+  ctx.quadraticCurveTo(25, -12, 25, 0);
+  ctx.lineTo(24, 12);
+  ctx.quadraticCurveTo(23, 16, 16, 16);
+  ctx.lineTo(-24, 15);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Nose separation seam line
+  ctx.strokeStyle = '#a16207';
+  ctx.lineWidth = 1.7;
+  ctx.beginPath();
+  ctx.moveTo(-25, -7);
+  ctx.lineTo(-25, 14);
+  ctx.stroke();
+
+  // 5. Glossy sky-blue sloped cockpit canopy
+  const canopyGrad = ctx.createLinearGradient(-22, -12, -2, -2);
+  canopyGrad.addColorStop(0, '#7dd3fc');
+  canopyGrad.addColorStop(0.5, '#38bdf8');
+  canopyGrad.addColorStop(1, '#0284c7');
+  ctx.fillStyle = canopyGrad;
+  ctx.strokeStyle = '#854d0e';
+  ctx.lineWidth = 1.9;
+  ctx.beginPath();
+  ctx.moveTo(-23, -6);
+  ctx.lineTo(-4, -14);
+  ctx.lineTo(-2, -6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Metallic specular shine on gold hull
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.beginPath();
+  ctx.roundRect(-14, -7, 26, 4.5, 2);
+  ctx.fill();
+}
+
+/**
+ * Bottom-Right Sleek Red Ship from image.png (3 Fast Orange Lasers):
+ * Razor-sharp crimson interceptor with turquoise cockpit glass, iconic cyan "W" emblem,
+ * two long thin forward-swept red wing blades, and a bright red-yellow rear thruster!
+ */
+function drawRedViperBody(ctx: CanvasRenderingContext2D, flicker: number): void {
+  // 1. Rear engine flame (+X)
+  if (flicker > 0) {
+    const fx = 28;
+    const fl = 22 * flicker;
+    ctx.fillStyle = '#ff2e44';
+    ctx.strokeStyle = '#991b1b';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(fx, -8);
+    ctx.quadraticCurveTo(fx + fl * 1.15, -7, fx + fl * 1.25, 1);
+    ctx.quadraticCurveTo(fx + fl * 1.1, 9, fx, 8.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffe033';
+    ctx.beginPath();
+    ctx.moveTo(fx, -4.5);
+    ctx.quadraticCurveTo(fx + fl * 0.78, 0.5, fx, 4.5);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const redGrad = ctx.createLinearGradient(-46, -18, 28, 18);
+  redGrad.addColorStop(0, '#ff4d5e');
+  redGrad.addColorStop(0.5, '#ef233c');
+  redGrad.addColorStop(1, '#991b1b');
+
+  // 2. Top & bottom long razor-thin red wing-blade cannons
+  ctx.fillStyle = redGrad;
+  ctx.strokeStyle = '#991b1b';
+  ctx.lineWidth = 1.8;
+  ctx.lineJoin = 'round';
+
+  // Top sleek red blade sweeping forward to (-40, -23)
+  ctx.beginPath();
+  ctx.moveTo(8, -14);
+  ctx.lineTo(14, -24);
+  ctx.lineTo(-40, -23);
+  ctx.lineTo(-30, -19);
+  ctx.lineTo(4, -18.5);
+  ctx.lineTo(-2, -10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Bottom sleek red blade sweeping forward to (-46, 23)
+  ctx.beginPath();
+  ctx.moveTo(10, 14);
+  ctx.lineTo(4, 24);
+  ctx.lineTo(-46, 23);
+  ctx.lineTo(-34, 19);
+  ctx.lineTo(-2, 19.5);
+  ctx.lineTo(2, 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Glowing orange tips on wing blades
+  ctx.fillStyle = '#ffb347';
+  ctx.beginPath();
+  ctx.arc(-40, -22.5, 2.2, 0, Math.PI * 2);
+  ctx.arc(-45, 22.5, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 3. Razor-sharp crimson-red wedge fuselage
+  ctx.fillStyle = redGrad;
+  ctx.strokeStyle = '#ff6b78';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-49, 1);
+  ctx.lineTo(12, -16);
+  ctx.lineTo(29, -11);
+  ctx.lineTo(28, 15);
+  ctx.lineTo(-14, 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 4. Narrow glossy turquoise-cyan triangular cockpit glass
+  const glassGrad = ctx.createLinearGradient(-34, -4, 2, -10);
+  glassGrad.addColorStop(0, '#5eead4');
+  glassGrad.addColorStop(1, '#0ea5e9');
+  ctx.fillStyle = glassGrad;
+  ctx.strokeStyle = '#b91c1c';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-36, -1.5);
+  ctx.lineTo(2, -12.5);
+  ctx.lineTo(4, -4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 5. Iconic bright turquoise "W" emblem on the side panel (from image.png!)
+  ctx.strokeStyle = '#2dd4bf';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(5, -6);
+  ctx.lineTo(9, 4);
+  ctx.lineTo(13, -2);
+  ctx.lineTo(17, 4);
+  ctx.lineTo(21, -6);
+  ctx.stroke();
+
+  // Crisp bright highlight edge
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+  ctx.beginPath();
+  ctx.moveTo(-42, 0);
+  ctx.lineTo(-14, -7);
+  ctx.lineTo(-14, -4);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * Top-Right BIG SHIP from image.png (7 Green Lasers!):
+ * Massive multi-colored faceted battleship with dark-green outlines,
+ * 7 long dark-green purple-tipped laser cannons, turquoise nose, royal-blue upper edge,
+ * yellow top deck, crimson core, rainbow-striped rear fin, orange lower hull with double-circle window,
+ * green "W" underside fin, and jagged emerald thruster blast!
+ */
+function drawMegaTitanBody(ctx: CanvasRenderingContext2D, flicker: number): void {
+  // 1. Jagged green-outlined energy thruster blast on the right (+X)
+  if (flicker > 0) {
+    const fx = 28;
+    const fl = 14 * flicker;
+    ctx.fillStyle = '#22ff66';
+    ctx.strokeStyle = '#15803d';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(fx, -12);
+    ctx.lineTo(fx + fl * 1.1, -9);
+    ctx.lineTo(fx + fl * 0.7, -3);
+    ctx.lineTo(fx + fl * 1.25, 1);
+    ctx.lineTo(fx + fl * 0.65, 6);
+    ctx.lineTo(fx + fl * 1.05, 11);
+    ctx.lineTo(fx, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ecfff2';
+    ctx.beginPath();
+    ctx.moveTo(fx, -6);
+    ctx.lineTo(fx + fl * 0.68, 0);
+    ctx.lineTo(fx, 6);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 2. Underside green "W" zigzag fin (matching image.png!)
+  ctx.strokeStyle = '#16a34a';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-2, 26);
+  ctx.lineTo(1, 33);
+  ctx.lineTo(4.5, 27.5);
+  ctx.lineTo(8, 33);
+  ctx.lineTo(11, 26);
+  ctx.stroke();
+
+  // 3. Seven long dark-green purple-tipped laser cannons extending forward (-X)
+  const cannonBarrels = [
+    { x1: -2, y1: -30, x2: -38.4, y2: -31.2, w: 4.0 },
+    { x1: -6, y1: -22, x2: -40.8, y2: -22.2, w: 3.4 },
+    { x1: -16, y1: -11, x2: -37.2, y2: -10.8, w: 3.0 },
+    { x1: -24, y1: 0, x2: -32.4, y2: 0.0, w: 3.0 },
+    { x1: -20, y1: 10, x2: -36.0, y2: 10.2, w: 3.0 },
+    { x1: -8, y1: 22.5, x2: -40.8, y2: 22.8, w: 3.6 },
+    { x1: -4, y1: 27, x2: -42.0, y2: 31.2, w: 4.0 },
+  ];
+
+  for (const b of cannonBarrels) {
+    // Sleek dark emerald-green barrel
+    ctx.strokeStyle = '#15803d';
+    ctx.lineWidth = b.w + 1.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(b.x1, b.y1);
+    ctx.lineTo(b.x2 + 4, b.y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = b.w * 0.65;
+    ctx.beginPath();
+    ctx.moveTo(b.x1, b.y1);
+    ctx.lineTo(b.x2 + 4, b.y2);
+    ctx.stroke();
+
+    // Glowing royal-purple emitter tip (matching image.png!)
+    ctx.fillStyle = '#a855f7';
+    ctx.strokeStyle = '#6b21a8';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(b.x2 + 1.5, b.y2, 3.4, 1.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // 4. Massive Faceted Multi-Color Battleship Hull
+  const defineMegaPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(-31, 0);
+    ctx.lineTo(-4, -26);
+    ctx.lineTo(11, -26);
+    ctx.lineTo(31, -18);
+    ctx.lineTo(30, 0);
+    ctx.lineTo(26, 26);
+    ctx.lineTo(-6, 25);
+    ctx.closePath();
+  };
+
+  ctx.save();
+  defineMegaPath();
+  ctx.clip();
+
+  // Lower massive swept bright orange belly
+  const orangeGrad = ctx.createLinearGradient(-20, 0, 26, 28);
+  orangeGrad.addColorStop(0, '#fb923c');
+  orangeGrad.addColorStop(0.55, '#f97316');
+  orangeGrad.addColorStop(1, '#c2410c');
+  ctx.fillStyle = orangeGrad;
+  ctx.fillRect(-35, -30, 72, 62);
+
+  // Middle wide crimson-red armor dome/core
+  const redCoreGrad = ctx.createLinearGradient(-20, -14, 18, 8);
+  redCoreGrad.addColorStop(0, '#f87171');
+  redCoreGrad.addColorStop(0.5, '#ef4444');
+  redCoreGrad.addColorStop(1, '#b91c1c');
+  ctx.fillStyle = redCoreGrad;
+  ctx.beginPath();
+  ctx.moveTo(-24, 1);
+  ctx.quadraticCurveTo(-2, -16, 16, -6);
+  ctx.lineTo(20, 4);
+  ctx.quadraticCurveTo(-2, 9, -24, 3);
+  ctx.closePath();
+  ctx.fill();
+
+  // Top-center bright sunny yellow trapezoid deck
+  const yellowGrad = ctx.createLinearGradient(0, -27, 0, -6);
+  yellowGrad.addColorStop(0, '#fef08a');
+  yellowGrad.addColorStop(1, '#facc15');
+  ctx.fillStyle = yellowGrad;
+  ctx.beginPath();
+  ctx.moveTo(-6, -27);
+  ctx.lineTo(12, -27);
+  ctx.lineTo(18, -6);
+  ctx.lineTo(-14, -6);
+  ctx.closePath();
+  ctx.fill();
+
+  // Upper-front royal blue diagonal armor edge
+  const blueGrad = ctx.createLinearGradient(-30, 0, -4, -26);
+  blueGrad.addColorStop(0, '#60a5fa');
+  blueGrad.addColorStop(0.5, '#2563eb');
+  blueGrad.addColorStop(1, '#1d4ed8');
+  ctx.fillStyle = blueGrad;
+  ctx.beginPath();
+  ctx.moveTo(-32, 0);
+  ctx.lineTo(-4, -27);
+  ctx.lineTo(-1, -21);
+  ctx.lineTo(-19, -2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Left nose bright turquoise-cyan triangle
+  const tealGrad = ctx.createLinearGradient(-32, 0, -16, 0);
+  tealGrad.addColorStop(0, '#5eead4');
+  tealGrad.addColorStop(1, '#14b8a6');
+  ctx.fillStyle = tealGrad;
+  ctx.beginPath();
+  ctx.moveTo(-32, 0);
+  ctx.lineTo(-18, -6);
+  ctx.lineTo(-15, 6);
+  ctx.closePath();
+  ctx.fill();
+
+  // Upper-right multi-striped rear section (purple, blue, orange, silver, charcoal, red!)
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(11, -27);
+  ctx.lineTo(33, -19);
+  ctx.lineTo(31, 0);
+  ctx.lineTo(18, 2);
+  ctx.closePath();
+  ctx.clip();
+
+  const rearStripes = [
+    { y: -27, h: 8, color: '#a855f7' },
+    { y: -19, h: 4, color: '#3b82f6' },
+    { y: -15, h: 3.5, color: '#f97316' },
+    { y: -11.5, h: 4.5, color: '#94a3b8' },
+    { y: -7, h: 4.5, color: '#1e293b' },
+    { y: -2.5, h: 6, color: '#ef4444' },
+  ];
+  for (const s of rearStripes) {
+    ctx.fillStyle = s.color;
+    ctx.fillRect(10, s.y, 26, s.h);
+  }
+  ctx.restore();
+
+  // Iconic dark-green-outlined double-circle / figure-8 emblem on orange lower hull
+  ctx.strokeStyle = '#15803d';
+  ctx.lineWidth = 2.2;
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.arc(1.5, 13.5, 3.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fb923c';
+  ctx.beginPath();
+  ctx.arc(6.5, 13.5, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Small dark intake vent on right orange hull
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.ellipse(20, 12.5, 4.5, 1.8, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp internal dark-green facet seam lines matching image.png
+  ctx.strokeStyle = '#15803d';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-31, 0);
+  ctx.lineTo(30, 0);
+  ctx.moveTo(-4, -26);
+  ctx.lineTo(-16, -2);
+  ctx.moveTo(11, -26);
+  ctx.lineTo(19, 2);
+  ctx.moveTo(11, 2);
+  ctx.lineTo(6, 25);
+  ctx.stroke();
+
+  ctx.restore();
+
+  // Bold emerald-green outer border framing Mega Titan
+  defineMegaPath();
+  ctx.strokeStyle = '#16a34a';
+  ctx.lineWidth = 2.4;
   ctx.lineJoin = 'round';
   ctx.stroke();
 }
