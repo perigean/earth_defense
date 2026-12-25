@@ -133,9 +133,19 @@
         </div>
       </div>
 
-      <!-- Ship Hangar Overlay (2x2 Grid matching IMG_3165.heic!) -->
+      <!-- Ship Hangar Overlay (3 clean pages: Page 1 & 2 = 6 ships each, Page 3 = Ultimate Mega Ships) -->
       <div id="hangar-overlay" class="hangar-overlay hidden">
-        <h2 id="hangar-title" class="hangar-title">のりものをえらぶ</h2>
+        <div class="hangar-header">
+          <h2 id="hangar-title" class="hangar-title">のりものをえらぶ</h2>
+          <div class="hangar-pager">
+            <button id="hangar-prev-btn" class="pager-btn" type="button">◀ まえへ</button>
+            <div class="hangar-page-center">
+              <span id="hangar-page-label" class="hangar-page-label">ページ 1 / 3</span>
+              <div id="hangar-dots" class="hangar-dots"></div>
+            </div>
+            <button id="hangar-next-btn" class="pager-btn" type="button">つぎへ ▶</button>
+          </div>
+        </div>
         <div id="hangar-grid" class="hangar-grid"></div>
       </div>
 

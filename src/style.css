@@ -527,7 +527,7 @@ body {
   letter-spacing: 0.04em;
 }
 
-/* Ship Hangar Overlay (7 regular ships + featured Mega Titan showcase card) */
+/* Ship Hangar Overlay (3 clean paginated pages!) */
 .hangar-overlay {
   position: fixed;
   inset: 0;
@@ -535,8 +535,8 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  padding: max(66px, env(safe-area-inset-top) + 54px) 16px max(24px, env(safe-area-inset-bottom));
-  background: rgba(10, 2, 38, 0.64);
+  padding: max(62px, env(safe-area-inset-top) + 52px) 16px max(20px, env(safe-area-inset-bottom));
+  background: rgba(10, 2, 38, 0.66);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   pointer-events: auto;
@@ -544,18 +544,100 @@ body {
   z-index: 22;
 }
 
-.hangar-title {
+.hangar-header {
   margin: auto 0 12px;
-  font-size: clamp(21px, 3.4vw, 30px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.hangar-title {
+  margin: 0;
+  font-size: clamp(20px, 3.2vw, 29px);
   font-weight: 900;
   letter-spacing: 0.06em;
   color: #ffffff;
   text-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-  flex-shrink: 0;
+}
+
+.hangar-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.pager-btn {
+  pointer-events: auto;
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(56, 232, 255, 0.45);
+  background: rgba(20, 10, 74, 0.86);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, opacity 0.15s ease;
+}
+
+.pager-btn:hover:not(:disabled) {
+  background: rgba(38, 22, 118, 0.94);
+  transform: translateY(-1px);
+}
+
+.pager-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.pager-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.hangar-page-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 112px;
+}
+
+.hangar-page-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: #bae6fd;
+  letter-spacing: 0.05em;
+}
+
+.hangar-dots {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.page-dot {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease, width 0.14s ease;
+}
+
+.page-dot.active {
+  width: 24px;
+  background: #38e8ff;
+  box-shadow: 0 0 10px rgba(56, 232, 255, 0.65);
 }
 
 .hangar-grid {
-  width: min(980px, 96vw);
+  width: min(860px, 95vw);
   margin: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
@@ -565,13 +647,13 @@ body {
 
 .ship-card {
   position: relative;
-  flex: 1 1 205px;
-  max-width: 235px;
+  flex: 1 1 245px;
+  max-width: 274px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 7px;
-  padding: 12px 12px 13px;
+  padding: 12px 13px 13px;
   border-radius: 20px;
   background: rgba(20, 7, 72, 0.88);
   border: 2px solid rgba(255, 255, 255, 0.16);
@@ -581,8 +663,8 @@ body {
 
 .ship-card.mega-card {
   flex: 1 1 100%;
-  max-width: 730px;
-  padding: 14px 20px;
+  max-width: 740px;
+  padding: 15px 22px;
   border-color: rgba(34, 255, 102, 0.36);
   background: linear-gradient(135deg, rgba(18, 22, 76, 0.92) 0%, rgba(16, 46, 56, 0.9) 100%);
 }

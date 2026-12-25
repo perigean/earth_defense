@@ -162,8 +162,8 @@ export class InputManager {
       pauseHeld = true;
     }
 
-    // 2. Touch fire (single-finger tap or multi-touch tap/hold)
-    if (this.firePointers.size > 0 || this.queuedTapFire) {
+    // 2. Touch / Pointer auto-fire: shoot continuously whenever a finger is down to move
+    if (this.dragPointerId !== null || this.firePointers.size > 0 || this.queuedTapFire) {
       fire = true;
       this.queuedTapFire = false;
     }

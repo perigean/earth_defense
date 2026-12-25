@@ -257,6 +257,24 @@ export function drawPlayerShip(
     case 'mega-titan':
       drawMegaTitanBody(ctx, flicker);
       break;
+    case 'comet-striker':
+      drawCometStrikerBody(ctx, flicker);
+      break;
+    case 'solar-bolt':
+      drawSolarBoltBody(ctx, flicker);
+      break;
+    case 'phantom-red':
+      drawPhantomRedBody(ctx, flicker);
+      break;
+    case 'crimson-blade':
+      drawCrimsonBladeBody(ctx, flicker);
+      break;
+    case 'shadow-jet':
+      drawShadowJetBody(ctx, flicker);
+      break;
+    case 'inferno-stealth':
+      drawInfernoStealthBody(ctx, flicker);
+      break;
     case 'earth-fighter':
     default:
       drawEarthFighterBody(ctx, flicker, shipCfg.laserColor);
@@ -1458,6 +1476,697 @@ function drawMegaTitanBody(ctx: CanvasRenderingContext2D, flicker: number): void
 }
 
 /**
+ * Bottom-Left Tri-Color Jet from earth_defense.png (3 Emerald-Cyan Lasers, Fast):
+ * Black pointed nose, sky-blue cockpit dome, yellow/red/green fuselage with turquoise rim,
+ * swept black wings with forward cannons, silver segmented engine nozzle & fiery rocket flame!
+ */
+function drawCometStrikerBody(ctx: CanvasRenderingContext2D, flicker: number): void {
+  // 1. Fiery rear exhaust flame (+X)
+  if (flicker > 0) {
+    const fx = 36;
+    const fl = 20 * flicker;
+    ctx.fillStyle = '#ff3b5c';
+    ctx.beginPath();
+    ctx.moveTo(fx, -7.5);
+    ctx.quadraticCurveTo(fx + fl * 1.15, -5, fx + fl * 1.3, 0);
+    ctx.quadraticCurveTo(fx + fl * 1.15, 5, fx, 7.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(fx, -4);
+    ctx.quadraticCurveTo(fx + fl * 0.85, 0, fx, 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 2. Swept charcoal-black top & bottom wings with forward black laser cannons
+  const drawWing = (yDir: -1 | 1) => {
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-14, yDir * 11);
+    ctx.lineTo(-4, yDir * 33);
+    ctx.lineTo(4, yDir * 32);
+    ctx.lineTo(-4, yDir * 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Forward-pointing black wing cannon spike
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.moveTo(-22, yDir * 26.5);
+    ctx.lineTo(-8, yDir * 24.5);
+    ctx.lineTo(-8, yDir * 28.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  };
+  drawWing(-1);
+  drawWing(1);
+
+  // 3. Silver-gray segmented rear cylindrical engine nozzle
+  const nozzleGrad = ctx.createLinearGradient(0, -10, 0, 10);
+  nozzleGrad.addColorStop(0, '#e2e8f0');
+  nozzleGrad.addColorStop(0.5, '#94a3b8');
+  nozzleGrad.addColorStop(1, '#475569');
+  ctx.fillStyle = nozzleGrad;
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(17, -9.5, 20, 19, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(24, -9);
+  ctx.lineTo(24, 9);
+  ctx.moveTo(31, -9);
+  ctx.lineTo(31, 9);
+  ctx.stroke();
+
+  // 4. Aerodynamic Tri-Color Fuselage (yellow, crimson-red, emerald-green, turquoise bottom rim!)
+  const defineHull = () => {
+    ctx.beginPath();
+    ctx.moveTo(-40, 2);
+    ctx.quadraticCurveTo(-24, -15, -2, -14);
+    ctx.quadraticCurveTo(14, -13, 21, -7);
+    ctx.lineTo(21, 9);
+    ctx.quadraticCurveTo(10, 16, -14, 15);
+    ctx.quadraticCurveTo(-31, 14, -40, 2);
+    ctx.closePath();
+  };
+
+  ctx.save();
+  defineHull();
+  ctx.clip();
+
+  // Base crimson-red front/lower body
+  ctx.fillStyle = '#ef233c';
+  ctx.fillRect(-44, -18, 70, 38);
+
+  // Emerald-green tapered rear half
+  const greenGrad = ctx.createLinearGradient(0, -14, 22, 12);
+  greenGrad.addColorStop(0, '#4ade80');
+  greenGrad.addColorStop(1, '#16a34a');
+  ctx.fillStyle = greenGrad;
+  ctx.beginPath();
+  ctx.moveTo(-6, -16);
+  ctx.lineTo(24, -14);
+  ctx.lineTo(24, 16);
+  ctx.lineTo(8, 16);
+  ctx.closePath();
+  ctx.fill();
+
+  // Bright yellow upper-mid wedge behind cockpit
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.moveTo(-18, -15);
+  ctx.lineTo(-2, -16);
+  ctx.lineTo(1, 2);
+  ctx.lineTo(-20, -2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Turquoise lower accent stripe
+  ctx.fillStyle = '#2dd4bf';
+  ctx.beginPath();
+  ctx.moveTo(-30, 11);
+  ctx.quadraticCurveTo(-10, 13, 12, 8);
+  ctx.lineTo(12, 16);
+  ctx.lineTo(-32, 16);
+  ctx.closePath();
+  ctx.fill();
+
+  // Glossy sky-blue rounded cockpit bubble
+  const canopyGrad = ctx.createLinearGradient(-32, -12, -10, -2);
+  canopyGrad.addColorStop(0, '#bae6fd');
+  canopyGrad.addColorStop(0.55, '#38bdf8');
+  canopyGrad.addColorStop(1, '#0284c7');
+  ctx.fillStyle = canopyGrad;
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.ellipse(-22, -6.5, 11.5, 5.8, -0.26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+
+  defineHull();
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  // 5. Sharp black pointed nose cone (-X)
+  ctx.fillStyle = '#1e293b';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-49, 2.5);
+  ctx.lineTo(-36, -4);
+  ctx.lineTo(-36, 9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+/**
+ * Center-Right Yellow Ship from earth_defense.png (3 Electric Cyan-Yellow Lasers, Fast):
+ * Golden-yellow sleek trident ship with 3 pink-tipped forward prongs, green/cyan accent,
+ * orange "Z" lightning bolt mark, and a big flaring hot-pink exhaust!
+ */
+function drawSolarBoltBody(ctx: CanvasRenderingContext2D, flicker: number): void {
+  // 1. Flaring hot-pink / magenta engine exhaust (+X)
+  if (flicker > 0) {
+    const fx = 24;
+    const fl = 22 * flicker;
+    ctx.fillStyle = '#ff3b8d';
+    ctx.strokeStyle = '#be185d';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(fx, -9);
+    ctx.quadraticCurveTo(fx + fl * 0.9, -14, fx + fl * 1.15, -4);
+    ctx.quadraticCurveTo(fx + fl * 1.32, 1, fx + fl * 1.1, 7);
+    ctx.quadraticCurveTo(fx + fl * 0.85, 14, fx, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffe838';
+    ctx.beginPath();
+    ctx.moveTo(fx, -4.5);
+    ctx.quadraticCurveTo(fx + fl * 0.7, 0, fx, 4.5);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 2. Three forward golden-yellow prongs tipped with hot-pink emitters
+  const prongs = [
+    { tipX: -38, tipY: -13, baseY1: -14, baseY2: -5 },
+    { tipX: -47, tipY: 1, baseY1: -7, baseY2: 8 },
+    { tipX: -38, tipY: 15, baseY1: 7, baseY2: 16 },
+  ];
+  for (const p of prongs) {
+    ctx.fillStyle = '#fde047';
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 1.9;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(p.tipX, p.tipY);
+    ctx.lineTo(-14, p.baseY1);
+    ctx.lineTo(-14, p.baseY2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Hot-pink tip accent
+    ctx.fillStyle = '#ff479c';
+    ctx.beginPath();
+    ctx.ellipse(p.tipX + 2.5, p.tipY, 3.8, 1.9, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 3. Sleek bright golden-yellow main fuselage
+  const bodyGrad = ctx.createLinearGradient(-28, -16, 26, 16);
+  bodyGrad.addColorStop(0, '#fef08a');
+  bodyGrad.addColorStop(0.55, '#fde047');
+  bodyGrad.addColorStop(1, '#facc15');
+  ctx.fillStyle = bodyGrad;
+  ctx.strokeStyle = '#ca8a04';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-26, -11);
+  ctx.quadraticCurveTo(-8, -17, 6, -15);
+  ctx.lineTo(26, -11);
+  ctx.lineTo(26, 12);
+  ctx.lineTo(6, 15);
+  ctx.quadraticCurveTo(-12, 17, -26, 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Emerald-green & cyan cockpit accent near upper front
+  ctx.fillStyle = '#22c55e';
+  ctx.beginPath();
+  ctx.ellipse(-8, -8, 6.5, 2.8, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.ellipse(-6, -7.2, 3.2, 1.6, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Bold orange "Z" lightning bolt emblem on rear hull (from earth_defense.png!)
+  ctx.strokeStyle = '#f97316';
+  ctx.lineWidth = 2.8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(4, -7);
+  ctx.lineTo(18, -7);
+  ctx.lineTo(5, 5);
+  ctx.lineTo(19, 5);
+  ctx.stroke();
+}
+
+/**
+ * Upper-Middle-Left Pink-Red Ship from earth_defense.png (5 Rose-Crimson Lasers, Fast):
+ * Sleek rose-red diamond fuselage with sky-blue pointed nose, blue S-curve stripe,
+ * and floating top & bottom rose-red speed fins!
+ */
+function drawPhantomRedBody(ctx: CanvasRenderingContext2D, flicker: number): void {
+  if (flicker > 0) {
+    const fx = 28;
+    const fl = 20 * flicker;
+    ctx.fillStyle = '#ff3b7a';
+    ctx.beginPath();
+    ctx.moveTo(fx, -7);
+    ctx.lineTo(fx + fl * 1.15, 0);
+    ctx.lineTo(fx, 7);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#ffe4ef';
+    ctx.beginPath();
+    ctx.moveTo(fx, -3.5);
+    ctx.lineTo(fx + fl * 0.65, 0);
+    ctx.lineTo(fx, 3.5);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Top & bottom sleek rose-red floating speed fins
+  const drawFin = (yDir: -1 | 1) => {
+    ctx.fillStyle = '#fb3774';
+    ctx.strokeStyle = '#be123c';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-27, yDir * 24);
+    ctx.lineTo(14, yDir * 20);
+    ctx.lineTo(20, yDir * 26);
+    ctx.lineTo(-18, yDir * 27);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  };
+  drawFin(-1);
+  drawFin(1);
+
+  // Sleek diamond rose-crimson fuselage
+  const hullGrad = ctx.createLinearGradient(-46, -14, 28, 14);
+  hullGrad.addColorStop(0, '#ff6b9d');
+  hullGrad.addColorStop(0.5, '#f43f5e');
+  hullGrad.addColorStop(1, '#be123c');
+  ctx.fillStyle = hullGrad;
+  ctx.strokeStyle = '#fda4af';
+  ctx.lineWidth = 2.1;
+  ctx.beginPath();
+  ctx.moveTo(-47, 0);
+  ctx.quadraticCurveTo(-20, -16, 8, -15);
+  ctx.lineTo(29, -11);
+  ctx.lineTo(29, 11);
+  ctx.lineTo(8, 15);
+  ctx.quadraticCurveTo(-20, 16, -47, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Sky-blue pointed nose tip
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.moveTo(-47, 0);
+  ctx.lineTo(-27, -7);
+  ctx.lineTo(-27, 7);
+  ctx.closePath();
+  ctx.fill();
+
+  // Curved sky-blue S-stripe on rear hull
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(14, -9);
+  ctx.bezierCurveTo(2, -4, 18, 4, 6, 10);
+  ctx.stroke();
+}
+
+/**
+ * Middle-Left Vertical Pink Saw-Wing Ship from earth_defense.png (5 Purple Lasers):
+ * Tall vertical pink-red starfighter with 4 jagged sawtooth spikes on each wing,
+ * glowing cyan core window, and sturdy rear thruster!
+ */
+function drawCrimsonBladeBody(ctx: CanvasRenderingContext2D, flicker: number): void {
+  if (flicker > 0) {
+    const fx = 23;
+    const fl = 18 * flicker;
+    ctx.fillStyle = '#d946ef';
+    ctx.beginPath();
+    ctx.moveTo(fx, -9);
+    ctx.lineTo(fx + fl * 1.15, 0);
+    ctx.lineTo(fx, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f5d0fe';
+    ctx.beginPath();
+    ctx.moveTo(fx, -4.5);
+    ctx.lineTo(fx + fl * 0.65, 0);
+    ctx.lineTo(fx, 4.5);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const pinkGrad = ctx.createLinearGradient(-30, -34, 24, 34);
+  pinkGrad.addColorStop(0, '#ff6b93');
+  pinkGrad.addColorStop(0.5, '#e11d48');
+  pinkGrad.addColorStop(1, '#9f1239');
+
+  // 1. Tall vertical wings with 4 jagged sawtooth teeth along both leading edges!
+  ctx.fillStyle = pinkGrad;
+  ctx.strokeStyle = '#fda4af';
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  // Top wing tip
+  ctx.moveTo(-4, -36);
+  // 4 jagged sawtooth spikes down top leading edge
+  ctx.lineTo(-18, -30);
+  ctx.lineTo(-9, -26);
+  ctx.lineTo(-22, -21);
+  ctx.lineTo(-11, -16);
+  ctx.lineTo(-24, -12);
+  ctx.lineTo(-12, -7);
+  // Central nose prow
+  ctx.lineTo(-34, 0);
+  ctx.lineTo(-12, 7);
+  // 4 jagged sawtooth spikes down bottom leading edge
+  ctx.lineTo(-24, 12);
+  ctx.lineTo(-11, 16);
+  ctx.lineTo(-22, 21);
+  ctx.lineTo(-9, 26);
+  ctx.lineTo(-18, 30);
+  ctx.lineTo(-4, 36);
+  // Back edge + rear thruster block
+  ctx.lineTo(7, 13);
+  ctx.lineTo(24, 10);
+  ctx.lineTo(24, -10);
+  ctx.lineTo(7, -13);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 2. Central glowing cyan-blue core window (matching earth_defense.png!)
+  const coreGrad = ctx.createRadialGradient(-2, 0, 1, -2, 0, 9);
+  coreGrad.addColorStop(0, '#e0f2fe');
+  coreGrad.addColorStop(0.5, '#38bdf8');
+  coreGrad.addColorStop(1, '#0284c7');
+  ctx.fillStyle = coreGrad;
+  ctx.strokeStyle = '#881337';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.roundRect(-8, -6.5, 13, 13, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  // Crisp highlight lines along wings
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-2, -30);
+  ctx.lineTo(-2, -12);
+  ctx.moveTo(-2, 12);
+  ctx.lineTo(-2, 30);
+  ctx.stroke();
+}
+
+/**
+ * Top-Right Black Stealth Jet from earth_defense.png (6 Purple Lasers, Fast):
+ * Jet-black sleek fighter with purple sloped canopy, swept wings packed with 3 blasters each,
+ * diagonal tail fin with purple/crimson tip, and glowing red rear thruster!
+ */
+function drawShadowJetBody(ctx: CanvasRenderingContext2D, flicker: number): void {
+  // 1. Glowing red-pink circular rear thruster (+X)
+  const f = flicker > 0 ? flicker : 0.9;
+  ctx.fillStyle = '#ff3b5c';
+  ctx.strokeStyle = '#be123c';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.ellipse(27 + 4 * f, 0, 8 * f, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#fecdd3';
+  ctx.beginPath();
+  ctx.ellipse(26 + 2 * f, 0, 4 * f, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Diagonal rear tail fin with purple & crimson tip
+  ctx.fillStyle = '#1e293b';
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(8, -6);
+  ctx.lineTo(28, -26);
+  ctx.lineTo(34, -22);
+  ctx.lineTo(18, -4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Purple + red tip stripes on tail fin
+  ctx.fillStyle = '#a855f7';
+  ctx.beginPath();
+  ctx.moveTo(21, -19);
+  ctx.lineTo(27, -25);
+  ctx.lineTo(31, -22);
+  ctx.lineTo(25, -16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.moveTo(25, -23);
+  ctx.lineTo(28, -26);
+  ctx.lineTo(34, -22);
+  ctx.lineTo(30, -19);
+  ctx.closePath();
+  ctx.fill();
+
+  // 3. Swept-back black wings with 3 forward-pointing gun barrels per wing!
+  const drawArmedWing = (yDir: -1 | 1) => {
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.8;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-12, yDir * 5);
+    ctx.lineTo(12, yDir * 33);
+    ctx.lineTo(20, yDir * 30);
+    ctx.lineTo(2, yDir * 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 3 wing-mounted blasters pointing left
+    const gunYs = [12, 21, 30];
+    const gunXs = [-26, -21, -16];
+    for (let k = 0; k < 3; k++) {
+      const gy = yDir * gunYs[k];
+      const gx = gunXs[k];
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 3.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(gx + 16, gy);
+      ctx.lineTo(gx, gy);
+      ctx.stroke();
+
+      ctx.fillStyle = '#c084fc';
+      ctx.beginPath();
+      ctx.arc(gx, gy, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  drawArmedWing(-1);
+  drawArmedWing(1);
+
+  // 4. Sleek jet-black stealth fuselage
+  const stealthGrad = ctx.createLinearGradient(-44, -8, 28, 10);
+  stealthGrad.addColorStop(0, '#334155');
+  stealthGrad.addColorStop(0.5, '#0f172a');
+  stealthGrad.addColorStop(1, '#1e293b');
+  ctx.fillStyle = stealthGrad;
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-46, 1);
+  ctx.lineTo(-14, -9);
+  ctx.lineTo(26, -8);
+  ctx.lineTo(27, 8);
+  ctx.lineTo(-16, 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 5. Royal-purple sloped cockpit canopy
+  const canopyGrad = ctx.createLinearGradient(-28, -5, -4, -9);
+  canopyGrad.addColorStop(0, '#d8b4fe');
+  canopyGrad.addColorStop(0.55, '#a855f7');
+  canopyGrad.addColorStop(1, '#6b21a8');
+  ctx.fillStyle = canopyGrad;
+  ctx.strokeStyle = '#c084fc';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-29, -2);
+  ctx.lineTo(-6, -9);
+  ctx.lineTo(-4, -2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+/**
+ * Bottom-Right Heavy Black Fire-Wing Stealth Jet from earth_defense.png (8 Crimson-Gold Lasers, Ultimate!):
+ * Jet-black heavy fighter with sky-blue nose tip, red-and-white flame emblem on fuselage,
+ * 4 gun barrels per wing + blazing yellow/red booster flames along BOTH wing trailing edges!
+ */
+function drawInfernoStealthBody(ctx: CanvasRenderingContext2D, flicker: number): void {
+  const f = flicker > 0 ? flicker : 0.9;
+
+  // 1. Rear crimson engine flame (+X)
+  ctx.fillStyle = '#ff3b4e';
+  ctx.strokeStyle = '#991b1b';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(25, -7);
+  ctx.quadraticCurveTo(25 + 16 * f, -5, 25 + 18 * f, 0);
+  ctx.quadraticCurveTo(25 + 16 * f, 5, 25, 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.moveTo(25, -3.5);
+  ctx.quadraticCurveTo(25 + 10 * f, 0, 25, 3.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // 2. Armed swept black wings WITH wing-mounted yellow/red flame boosters (earth_defense.png!)
+  const drawFireWing = (yDir: -1 | 1) => {
+    // Wing-mounted trailing flames (3 fiery jets along the back of each wing!)
+    const wingFlamePts = [
+      { x: -1, y: yDir * 14 },
+      { x: 5, y: yDir * 22 },
+      { x: 10, y: yDir * 30 },
+    ];
+    for (const wf of wingFlamePts) {
+      const fl = 11 * f;
+      ctx.fillStyle = '#ff3b4e';
+      ctx.beginPath();
+      ctx.moveTo(wf.x, wf.y - 3.5);
+      ctx.lineTo(wf.x + fl, wf.y);
+      ctx.lineTo(wf.x, wf.y + 3.5);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(wf.x, wf.y - 1.8);
+      ctx.lineTo(wf.x + fl * 0.65, wf.y);
+      ctx.lineTo(wf.x, wf.y + 1.8);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Swept black wing blade
+    ctx.fillStyle = '#18181b';
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.8;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-14, yDir * 5);
+    ctx.lineTo(8, yDir * 35);
+    ctx.lineTo(17, yDir * 32);
+    ctx.lineTo(0, yDir * 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 4 gun barrels along the leading edge of each wing (8 total!)
+    const gunYs = [7.5, 16, 25, 33.5];
+    const gunXs = [-27.5, -22.5, -18, -13];
+    for (let k = 0; k < 4; k++) {
+      const gy = yDir * gunYs[k];
+      const gx = gunXs[k];
+      ctx.strokeStyle = '#3f3f46';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(gx + 16, gy);
+      ctx.lineTo(gx, gy);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffdf5e';
+      ctx.beginPath();
+      ctx.arc(gx, gy, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  drawFireWing(-1);
+  drawFireWing(1);
+
+  // 3. Heavy sleek jet-black fuselage
+  const bodyGrad = ctx.createLinearGradient(-46, -9, 26, 10);
+  bodyGrad.addColorStop(0, '#3f3f46');
+  bodyGrad.addColorStop(0.5, '#09090b');
+  bodyGrad.addColorStop(1, '#27272a');
+  ctx.fillStyle = bodyGrad;
+  ctx.strokeStyle = '#71717a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-47, 1);
+  ctx.lineTo(-14, -9);
+  ctx.lineTo(26, -9);
+  ctx.lineTo(26, 9);
+  ctx.lineTo(-16, 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 4. Sharp sky-blue nose glass tip (from earth_defense.png!)
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.moveTo(-47, 1);
+  ctx.lineTo(-30, -4.5);
+  ctx.lineTo(-30, 4.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // 5. Bold red & white flame emblem on the fuselage side (from earth_defense.png!)
+  ctx.fillStyle = '#ff3b4e';
+  ctx.beginPath();
+  ctx.moveTo(-6, 5);
+  ctx.quadraticCurveTo(-2, -9, 9, -6);
+  ctx.lineTo(15, 6);
+  ctx.lineTo(7, 1);
+  ctx.lineTo(2, 6);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(-1, 3);
+  ctx.quadraticCurveTo(2, -4, 7, -2);
+  ctx.lineTo(10, 4);
+  ctx.lineTo(5, 1);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
  * Draws the regular mint-green alien with 2 antennae (inspired by IMG_3158.PNG).
  */
 export function drawRegularAlien(
@@ -1930,5 +2639,281 @@ export function drawLaserBolt(
   ctx.lineTo(tx, ty);
   ctx.stroke();
 
+  ctx.restore();
+}
+
+/**
+ * Draws the NEW EVEN BIGGER ULTRA BOSS UFO faithfully based on the top of earth_defense.png:
+ * - Massive wide opaque electric sky-blue dome
+ * - Crisp pure-white middle hull band with a distinct black-outlined visor slit on the right
+ * - Bold jet-black outline framing the entire silhouette
+ * - Three giant wide glowing golden-yellow bottom pods spanning the full base!
+ */
+export function drawUltraBossShip(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  elapsed: number,
+  chargeRatio: number,
+  flash: boolean,
+  popScale = 1,
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(popScale, popScale);
+
+  const tilt = Math.sin(elapsed * 1.4) * 0.03;
+  ctx.rotate(tilt);
+
+  const r = radius;
+  const lineW = Math.max(3.2, r * 0.056);
+  const outline = flash ? '#ffffff' : '#0f172a';
+  const pulse = 0.85 + 0.15 * Math.sin(elapsed * 8) + chargeRatio * 0.35;
+
+  // Dramatic dark-cyan/magenta aura behind the massive Ultra Boss
+  const auraGrad = ctx.createRadialGradient(0, 0, r * 0.65, 0, 0, r * 1.32);
+  auraGrad.addColorStop(
+    0,
+    chargeRatio > 0.2 ? 'rgba(255, 46, 166, 0.38)' : 'rgba(56, 189, 248, 0.25)',
+  );
+  auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = auraGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.32, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 1. Three giant wide glowing yellow bottom pods spanning the entire width (earth_defense.png!)
+  const podGlow = ctx.createRadialGradient(0, r * 0.52, r * 0.15, 0, r * 0.56, r * 1.15);
+  podGlow.addColorStop(
+    0,
+    chargeRatio > 0.2 ? 'rgba(255, 56, 172, 0.72)' : 'rgba(255, 232, 56, 0.55)',
+  );
+  podGlow.addColorStop(1, 'rgba(255, 224, 53, 0)');
+  ctx.fillStyle = podGlow;
+  ctx.beginPath();
+  ctx.ellipse(0, r * 0.56, r * 1.12, r * 0.44, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const podGrad = ctx.createLinearGradient(0, r * 0.32, 0, r * 0.88);
+  podGrad.addColorStop(0, flash ? '#ffffff' : '#fff37a');
+  podGrad.addColorStop(0.55, flash ? '#fef08a' : '#ffe01b');
+  podGrad.addColorStop(1, flash ? '#fde047' : '#eab308');
+
+  ctx.fillStyle = podGrad;
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = lineW;
+  ctx.lineJoin = 'round';
+
+  // Left wide yellow pod
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.98, r * 0.35);
+  ctx.bezierCurveTo(-r * 1.06, r * 0.76, -r * 0.38, r * 0.86, -r * 0.22, r * 0.42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Center wide yellow pod
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.24, r * 0.4);
+  ctx.bezierCurveTo(-r * 0.14, r * 0.88, r * 0.38, r * 0.9, r * 0.46, r * 0.44);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Right wide yellow pod
+  ctx.beginPath();
+  ctx.moveTo(r * 0.44, r * 0.42);
+  ctx.bezierCurveTo(r * 0.48, r * 0.88, r * 0.94, r * 0.82, r * 0.96, r * 0.36);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Glowing bullet-hell charge cores inside all 3 pods
+  if (chargeRatio > 0.12) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(0.9, chargeRatio * 0.9) * Math.min(1.2, pulse);
+    ctx.fillStyle = '#ff2ea6';
+    ctx.beginPath();
+    ctx.arc(-r * 0.62, r * 0.56, r * 0.14 * chargeRatio, 0, Math.PI * 2);
+    ctx.arc(r * 0.11, r * 0.6, r * 0.15 * chargeRatio, 0, Math.PI * 2);
+    ctx.arc(r * 0.7, r * 0.56, r * 0.14 * chargeRatio, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 2. Massive opaque electric sky-blue dome
+  const domeGrad = ctx.createRadialGradient(-r * 0.25, -r * 0.46, r * 0.12, 0, -r * 0.1, r * 1.2);
+  if (flash) {
+    domeGrad.addColorStop(0, '#ffffff');
+    domeGrad.addColorStop(1, '#bae6fd');
+  } else {
+    domeGrad.addColorStop(0, '#7dd3fc');
+    domeGrad.addColorStop(0.5, '#29b6f6');
+    domeGrad.addColorStop(1, '#0277bd');
+  }
+
+  ctx.fillStyle = domeGrad;
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = lineW;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.92, r * 0.08);
+  ctx.bezierCurveTo(-r * 0.86, -r * 0.98, r * 0.82, -r * 1.02, r * 1.0, r * 0.04);
+  ctx.lineTo(r * 0.98, r * 0.16);
+  ctx.lineTo(-r * 0.94, r * 0.16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Glossy specular dome highlights
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.24, -r * 0.44, r * 0.42, r * 0.15, -0.26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.36, -r * 0.54, r * 0.16, r * 0.055, -0.28, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 3. Wide crisp pure-white horizontal hull band
+  const bandGrad = ctx.createLinearGradient(0, r * 0.02, 0, r * 0.46);
+  bandGrad.addColorStop(0, '#ffffff');
+  bandGrad.addColorStop(1, flash ? '#ffe4e6' : '#e2e8f0');
+
+  ctx.fillStyle = bandGrad;
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = lineW;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.96, r * 0.08);
+  ctx.quadraticCurveTo(0, r * 0.02, r * 1.0, r * 0.06);
+  ctx.lineTo(r * 0.96, r * 0.42);
+  ctx.quadraticCurveTo(0, r * 0.48, -r * 0.98, r * 0.38);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Signature right-side black-outlined visor slit on the white band (earth_defense.png!)
+  ctx.fillStyle = chargeRatio > 0.2 ? '#ff2ea6' : '#38bdf8';
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = Math.max(2.2, r * 0.036);
+  ctx.beginPath();
+  ctx.moveTo(r * 0.28, r * 0.19);
+  ctx.lineTo(r * 0.52, r * 0.17);
+  ctx.lineTo(r * 0.5, r * 0.27);
+  ctx.lineTo(r * 0.3, r * 0.24);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Draws a classic bullet-hell luminous plasma energy orb with crisp high-contrast core.
+ */
+export function drawEnergyOrb(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  color: string,
+  glow: string,
+  core: string,
+  elapsed: number,
+): void {
+  const pulse = 1 + Math.sin(elapsed * 14 + x * 0.05) * 0.08;
+  const r = radius * pulse;
+
+  ctx.save();
+  // Soft outer neon halo
+  const halo = ctx.createRadialGradient(x, y, r * 0.25, x, y, r * 2.1);
+  halo.addColorStop(0, glow);
+  halo.addColorStop(1, 'rgba(255, 46, 166, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 2.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Saturated outer orb ring
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp bright white-hot center so hitbox & safe gaps are crystal clear
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.55, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/**
+ * Draws a telegraphed bullet-hell horizontal laser lane (safe-zone pattern!).
+ * - 'telegraph': pulsing warning rails so player clearly moves into the open safe lane
+ * - 'firing': blazing full-width plasma beam across the hazard lane
+ */
+export function drawHazardLane(
+  ctx: CanvasRenderingContext2D,
+  startX: number,
+  yCenter: number,
+  halfHeight: number,
+  width: number,
+  phase: 'telegraph' | 'firing',
+  progress: number,
+  elapsed: number,
+): void {
+  const beamW = Math.max(0, width - startX);
+  if (beamW <= 0) return;
+
+  ctx.save();
+  if (phase === 'telegraph') {
+    const blink = 0.45 + 0.45 * Math.sin(elapsed * 26);
+    const fillAlpha = (0.12 + progress * 0.16) * blink;
+
+    // Soft danger lane tint
+    ctx.fillStyle = `rgba(255, 46, 166, ${fillAlpha})`;
+    ctx.fillRect(startX, yCenter - halfHeight, beamW, halfHeight * 2);
+
+    // Crisp dashed warning borders top & bottom
+    ctx.strokeStyle = `rgba(255, 110, 199, ${0.55 + 0.4 * blink})`;
+    ctx.lineWidth = 2.6;
+    ctx.setLineDash([14, 10]);
+    ctx.lineDashOffset = -elapsed * 120;
+    ctx.beginPath();
+    ctx.moveTo(startX, yCenter - halfHeight);
+    ctx.lineTo(width, yCenter - halfHeight);
+    ctx.moveTo(startX, yCenter + halfHeight);
+    ctx.lineTo(width, yCenter + halfHeight);
+    ctx.stroke();
+
+    // Growing center lock-on line as firing nears
+    ctx.setLineDash([]);
+    ctx.strokeStyle = `rgba(255, 230, 245, ${0.3 + progress * 0.6})`;
+    ctx.lineWidth = 2 + progress * 4;
+    ctx.beginPath();
+    ctx.moveTo(startX, yCenter);
+    ctx.lineTo(width, yCenter);
+    ctx.stroke();
+  } else {
+    // Blazing active mega-laser corridor!
+    const flicker = 0.92 + 0.12 * Math.sin(elapsed * 45);
+    const h = halfHeight * flicker;
+
+    const grad = ctx.createLinearGradient(0, yCenter - h, 0, yCenter + h);
+    grad.addColorStop(0, 'rgba(255, 46, 166, 0.15)');
+    grad.addColorStop(0.2, 'rgba(255, 46, 166, 0.85)');
+    grad.addColorStop(0.5, '#ffffff');
+    grad.addColorStop(0.8, 'rgba(255, 46, 166, 0.85)');
+    grad.addColorStop(1, 'rgba(255, 46, 166, 0.15)');
+
+    ctx.fillStyle = grad;
+    ctx.fillRect(startX, yCenter - h, beamW, h * 2);
+
+    // Inner bright hot-white beam core
+    ctx.fillStyle = '#fff5fb';
+    ctx.fillRect(startX, yCenter - h * 0.34, beamW, h * 0.68);
+  }
   ctx.restore();
 }

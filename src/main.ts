@@ -2,16 +2,25 @@ import './style.css';
 import { registerSW } from 'virtual:pwa-register';
 import { loadSavedLang, saveLang, t, type Lang } from './i18n';
 import { InputManager } from './input';
-import { getShipConfig, isShipUnlocked, SHIPS, type ShipConfig } from './ships';
+import {
+  getShipConfig,
+  HANGAR_PAGE_COUNT,
+  isShipUnlocked,
+  SHIPS,
+  type ShipConfig,
+} from './ships';
 import { sound } from './sound';
 import {
   drawBackgroundSpace,
   drawBigBossShip,
   drawBossAlien,
+  drawEnergyOrb,
+  drawHazardLane,
   drawLaserBolt,
   drawMiniBossShip,
   drawPlayerShip,
   drawRegularAlien,
+  drawUltraBossShip,
   type Star,
 } from './sprites';
 import {
@@ -89,6 +98,10 @@ const titleCleared = document.getElementById('title-cleared')!;
 
 const hangarOverlay = document.getElementById('hangar-overlay')!;
 const hangarTitle = document.getElementById('hangar-title')!;
+const hangarPrevBtn = document.getElementById('hangar-prev-btn') as HTMLButtonElement;
+const hangarNextBtn = document.getElementById('hangar-next-btn') as HTMLButtonElement;
+const hangarPageLabel = document.getElementById('hangar-page-label')!;
+const hangarDots = document.getElementById('hangar-dots')!;
 const hangarGrid = document.getElementById('hangar-grid')!;
 
 const pauseOverlay = document.getElementById('pause-overlay')!;
@@ -143,9 +156,20 @@ interface Laser {
   fromPlayer: boolean;
   damage: number;
   thickness: number;
+  orbRadius?: number;
   color: string;
   glow: string;
   core: string;
+}
+
+interface HazardLane {
+  startX: number;
+  yCenter: number;
+  halfHeight: number;
+  phase: 'telegraph' | 'firing';
+  timer: number;
+  telegraphDuration: number;
+  fireDuration: number;
 }
 
 interface Enemy {
@@ -167,6 +191,7 @@ interface Enemy {
   burstRemaining: number;
   burstTimer: number;
   chargeRatio: number;
+  safeSlotIndex: number;
 }
 
 interface EscapingBossAlien {
@@ -236,6 +261,7 @@ sound.enabled = career.soundEnabled;
 
 let mode: GameMode = 'title';
 let hangarReturnMode: 'title' | 'victory' | 'gameover' = 'title';
+let hangarPage = currentShipCfg.page;
 let elapsed = 0;
 
 let stage = 1;
@@ -262,6 +288,7 @@ let unlockToastTimer = 0;
 
 const stars: Star[] = [];
 const lasers: Laser[] = [];
+const hazardLanes: HazardLane[] = [];
 const enemies: Enemy[] = [];
 const particles: Particle[] = [];
 const shockwaves: Shockwave[] = [];
@@ -305,7 +332,11 @@ function getShipHitRadius(): number {
 }
 
 function getBossRadius(): number {
-  return Math.max(66, Math.min(104, Math.min(width, height) * 0.145));
+  return Math.max(66, Math.min(100, Math.min(width, height) * 0.14));
+}
+
+function getUltraBossRadius(): number {
+  return Math.max(92, Math.min(144, Math.min(width, height) * 0.2));
 }
 
 function getMiniBossRadius(): number {
@@ -318,10 +349,9 @@ function getRegularAlienRadius(): number {
 
 function formatWaveLabel(wIdx: number): string {
   const strings = t(lang);
-  if (wIdx >= WAVES_PER_STAGE - 1) {
-    return strings.bossWave;
-  }
-  return `${strings.wave} ${wIdx + 1}/${WAVES_PER_STAGE - 1}`;
+  if (wIdx === 2) return strings.bossWave;
+  if (wIdx >= 3) return strings.ultraBossWave;
+  return `${strings.wave} ${wIdx + 1}/2`;
 }
 
 function showBanner(text: string, duration: number, isBoss = false): void {
@@ -405,7 +435,7 @@ function renderShipPreviewCanvas(cfg: ShipConfig): HTMLCanvasElement {
   const pctx = preview.getContext('2d')!;
   pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  const previewSize = cfg.isMega ? 104 : 66 * Math.min(1.06, cfg.sizeScale);
+  const previewSize = cfg.isMega ? 98 : 66 * Math.min(1.06, cfg.sizeScale);
   drawPlayerShip(pctx, cssW * 0.54, cssH * 0.51, 0, previewSize, 0.9, cfg, 0, false, 0, true);
   return preview;
 }
@@ -432,10 +462,33 @@ function createPadlockSvg(): SVGSVGElement {
 
 function renderHangar(): void {
   const strings = t(lang);
+  hangarPage = Math.max(0, Math.min(HANGAR_PAGE_COUNT - 1, hangarPage));
   hangarGrid.innerHTML = '';
   hangarBestValue.textContent = career.bestScore.toLocaleString();
 
-  for (const cfg of SHIPS) {
+  // Pagination controls
+  hangarPrevBtn.textContent = `◀ ${strings.prevPage}`;
+  hangarNextBtn.textContent = `${strings.nextPage} ▶`;
+  hangarPrevBtn.disabled = hangarPage <= 0;
+  hangarNextBtn.disabled = hangarPage >= HANGAR_PAGE_COUNT - 1;
+  hangarPageLabel.textContent = strings.pageLabel(hangarPage + 1, HANGAR_PAGE_COUNT);
+
+  hangarDots.innerHTML = '';
+  for (let p = 0; p < HANGAR_PAGE_COUNT; p++) {
+    const dotBtn = document.createElement('button');
+    dotBtn.type = 'button';
+    dotBtn.className = p === hangarPage ? 'page-dot active' : 'page-dot';
+    dotBtn.setAttribute('aria-label', strings.pageLabel(p + 1, HANGAR_PAGE_COUNT));
+    dotBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hangarPage = p;
+      renderHangar();
+    });
+    hangarDots.appendChild(dotBtn);
+  }
+
+  const pageShips = SHIPS.filter((s) => s.page === hangarPage);
+  for (const cfg of pageShips) {
     const unlocked = isShipUnlocked(cfg, career.bestScore);
     const isSelected = currentShipCfg.id === cfg.id;
 
@@ -572,10 +625,12 @@ function syncSoundUI(): void {
 }
 
 function syncBossHud(): void {
-  const boss = enemies.find((e) => e.kind === 'boss');
+  const boss = enemies.find((e) => e.kind === 'boss' || e.kind === 'superboss');
   const shouldShow = Boolean(boss) && (mode === 'playing' || mode === 'paused');
   bossHud.classList.toggle('hidden', !shouldShow);
   if (boss) {
+    const strings = t(lang);
+    bossNameLabel.textContent = boss.kind === 'superboss' ? strings.ultraBossName : strings.bossName;
     const pct = Math.max(0, Math.min(100, Math.ceil((boss.hp / boss.maxHp) * 100)));
     bossBarFill.style.width = `${(boss.hp / boss.maxHp) * 100}%`;
     bossHpText.textContent = `${pct}%`;
@@ -597,8 +652,7 @@ function applyLanguage(): void {
 
   stageText.textContent = `${strings.stage} ${stage}`;
   waveText.textContent = formatWaveLabel(waveIndex);
-  hudWave.classList.toggle('boss-active', waveIndex >= WAVES_PER_STAGE - 1);
-  bossNameLabel.textContent = strings.bossName;
+  hudWave.classList.toggle('boss-active', waveIndex >= 2);
   pauseBtn.setAttribute('aria-label', strings.pause);
   controlsHint.textContent = strings.controlsHint;
 
@@ -672,6 +726,7 @@ function applyLanguage(): void {
   });
 
   syncSoundUI();
+  syncBossHud();
 
   if (mode === 'hangar') {
     renderHangar();
@@ -718,6 +773,7 @@ function openHangar(returnTo: 'title' | 'victory' | 'gameover'): void {
   sound.unlock();
   input.resetTouch();
   hangarReturnMode = returnTo;
+  hangarPage = currentShipCfg.page;
   mode = 'hangar';
   syncModeUI();
 }
@@ -734,11 +790,15 @@ function startWave(wIdx: number): void {
   pendingSpawns = def.spawns.map((s) => ({ ...s }));
   waveClock = 0;
   waveTransitionTimer = 0;
+  hazardLanes.length = 0;
   escapingBossAlien.active = false;
 
   const strings = t(lang);
-  if (def.isBossWave) {
-    showBanner(strings.bossWarning, 2.5, true);
+  if (def.isUltraBossWave) {
+    showBanner(strings.ultraBossWarning, 2.8, true);
+    sound.playBossWarning();
+  } else if (def.isBossWave) {
+    showBanner(strings.bossWarning, 2.4, true);
     sound.playBossWarning();
   } else {
     showBanner(`${strings.stage} ${stage} · ${strings.waveIncoming} ${waveIndex + 1}`, 1.85, false);
@@ -768,6 +828,7 @@ function beginRun(options: {
   mode = 'playing';
   shakeTime = 0;
   lasers.length = 0;
+  hazardLanes.length = 0;
   enemies.length = 0;
   particles.length = 0;
   shockwaves.length = 0;
@@ -853,6 +914,7 @@ function showTitle(saveFirst = false): void {
   input.resetTouch();
   mode = 'title';
   lasers.length = 0;
+  hazardLanes.length = 0;
   enemies.length = 0;
   particles.length = 0;
   shockwaves.length = 0;
@@ -882,6 +944,33 @@ soundBtn.addEventListener('click', (e) => {
 hangarBackBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   closeHangar();
+});
+
+hangarPrevBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (hangarPage > 0) {
+    hangarPage -= 1;
+    renderHangar();
+  }
+});
+
+hangarNextBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (hangarPage < HANGAR_PAGE_COUNT - 1) {
+    hangarPage += 1;
+    renderHangar();
+  }
+});
+
+window.addEventListener('keydown', (e) => {
+  if (mode !== 'hangar') return;
+  if (e.code === 'ArrowLeft' && hangarPage > 0) {
+    hangarPage -= 1;
+    renderHangar();
+  } else if (e.code === 'ArrowRight' && hangarPage < HANGAR_PAGE_COUNT - 1) {
+    hangarPage += 1;
+    renderHangar();
+  }
 });
 
 shipSelectBtn.addEventListener('click', (e) => {
@@ -1033,6 +1122,7 @@ function spawnEnemy(item: WaveSpawnItem): void {
       burstRemaining: 0,
       burstTimer: 0,
       chargeRatio: 0,
+      safeSlotIndex: 1,
     });
   } else if (item.kind === 'miniboss') {
     const r = getMiniBossRadius();
@@ -1056,15 +1146,16 @@ function spawnEnemy(item: WaveSpawnItem): void {
       burstRemaining: 0,
       burstTimer: 0,
       chargeRatio: 0,
+      safeSlotIndex: 1,
     });
-  } else {
+  } else if (item.kind === 'boss') {
     const r = getBossRadius();
-    const hp = 34 + (stage - 1) * 14;
+    const hp = 32 + (stage - 1) * 12;
     enemies.push({
       kind: 'boss',
       x: -r - 80,
       y: height * 0.5,
-      anchorX: Math.max(r + 54, width * 0.24),
+      anchorX: Math.max(r + 54, width * 0.22),
       anchorY: height * 0.5,
       radius: r,
       hp,
@@ -1072,19 +1163,46 @@ function spawnEnemy(item: WaveSpawnItem): void {
       phase: 0,
       pattern: 'hover',
       age: 0,
-      fireTimer: 1.9,
+      fireTimer: 1.6,
       flashTimer: 0,
       popScale: 1,
       attackCycle: 0,
       burstRemaining: 0,
       burstTimer: 0,
       chargeRatio: 0,
+      safeSlotIndex: 1,
+    });
+    syncBossHud();
+  } else {
+    // NEW EVEN BIGGER ULTRA BOSS UFO!
+    const r = getUltraBossRadius();
+    const hp = 62 + (stage - 1) * 22;
+    enemies.push({
+      kind: 'superboss',
+      x: -r - 110,
+      y: height * 0.5,
+      anchorX: Math.max(r + 48, width * 0.2),
+      anchorY: height * 0.5,
+      radius: r,
+      hp,
+      maxHp: hp,
+      phase: 0,
+      pattern: 'hover',
+      age: 0,
+      fireTimer: 1.7,
+      flashTimer: 0,
+      popScale: 1,
+      attackCycle: 0,
+      burstRemaining: 0,
+      burstTimer: 0,
+      chargeRatio: 0,
+      safeSlotIndex: 1,
     });
     syncBossHud();
   }
 }
 
-// Pink Alien Lasers
+// Enemy Projectiles (Pink Lasers + Bullet-Hell Energy Orbs + Safe-Zone Hazard Lanes)
 function fireEnemyLaser(x: number, y: number, vx: number, vy: number, thickness = 5.2): void {
   lasers.push({
     x,
@@ -1099,6 +1217,122 @@ function fireEnemyLaser(x: number, y: number, vx: number, vy: number, thickness 
     glow: 'rgba(255, 46, 166, 0.52)',
     core: '#ffe6f5',
   });
+}
+
+function fireEnergyOrb(
+  x: number,
+  y: number,
+  vx: number,
+  vy: number,
+  orbRadius = 9.5,
+  color = '#ff2ea6',
+  glow = 'rgba(255, 46, 166, 0.65)',
+  core = '#ffffff',
+): void {
+  lasers.push({
+    x,
+    y,
+    vx,
+    vy,
+    life: 7.0,
+    fromPlayer: false,
+    damage: 1,
+    thickness: orbRadius,
+    orbRadius,
+    color,
+    glow,
+    core,
+  });
+}
+
+/**
+ * Classic Bullet-Hell Pattern 1: Full-height vertical wall of glowing orbs
+ * with ONE clear, generous safe corridor (`safeSlot`: 0 = top, 1 = middle, 2 = bottom).
+ */
+function fireSafeCorridorOrbCurtain(
+  originX: number,
+  safeSlot: number,
+  speed: number,
+  isUltra: boolean,
+): void {
+  const topY = 82;
+  const botY = height - 56;
+  const span = Math.max(180, botY - topY);
+  const gapHeight = Math.max(132, Math.min(180, span * (isUltra ? 0.25 : 0.28)));
+  const slotCenters = [topY + span * 0.18, topY + span * 0.5, topY + span * 0.82];
+  const safeCenterY = slotCenters[safeSlot % 3];
+  const step = Math.max(26, Math.min(36, span / 16));
+
+  for (let y = topY; y <= botY; y += step) {
+    if (Math.abs(y - safeCenterY) < gapHeight * 0.5) continue;
+    fireEnergyOrb(
+      originX,
+      y,
+      speed,
+      0,
+      isUltra ? 9.5 : 8.5,
+      isUltra ? '#ff2ea6' : '#d946ef',
+      isUltra ? 'rgba(255, 46, 166, 0.68)' : 'rgba(217, 70, 239, 0.65)',
+      '#fff5fc',
+    );
+  }
+}
+
+/**
+ * Classic Bullet-Hell Pattern 2: 3 Horizontal Mega-Laser Lanes.
+ * Telegraphs 2 lanes with pulsing warning rails leaving 1 wide SAFE LANE, then fires!
+ */
+function spawnSafeLaneLasers(boss: Enemy, safeLaneIndex: number): void {
+  const topY = 86;
+  const botY = height - 62;
+  const span = Math.max(180, botY - topY);
+  const laneHeight = span / 3;
+  const halfH = laneHeight * 0.38;
+  const startX = boss.x + boss.radius * 0.62;
+
+  for (let lane = 0; lane < 3; lane++) {
+    if (lane === safeLaneIndex) continue;
+    const yCenter = topY + laneHeight * (lane + 0.5);
+    hazardLanes.push({
+      startX,
+      yCenter,
+      halfHeight: halfH,
+      phase: 'telegraph',
+      timer: 0,
+      telegraphDuration: boss.kind === 'superboss' ? 0.98 : 1.08,
+      fireDuration: 1.0,
+    });
+  }
+}
+
+/**
+ * Classic Bullet-Hell Pattern 3: Expanding ring of glowing orbs with a wide safe escape wedge!
+ */
+function fireSafeWedgeOrbRing(
+  x: number,
+  y: number,
+  orbCount: number,
+  speed: number,
+  safeCenterAngle: number,
+  safeHalfWedge: number,
+  altColor: boolean,
+): void {
+  for (let k = 0; k < orbCount; k++) {
+    const a = (Math.PI * 2 * k) / orbCount;
+    // Shortest angular difference to safe wedge center
+    const diff = Math.atan2(Math.sin(a - safeCenterAngle), Math.cos(a - safeCenterAngle));
+    if (Math.abs(diff) < safeHalfWedge) continue;
+    fireEnergyOrb(
+      x,
+      y,
+      Math.cos(a) * speed,
+      Math.sin(a) * speed,
+      9,
+      altColor ? '#facc15' : '#c084fc',
+      altColor ? 'rgba(250, 204, 21, 0.66)' : 'rgba(192, 132, 252, 0.66)',
+      '#ffffff',
+    );
+  }
 }
 
 // Visual FX
@@ -1128,44 +1362,52 @@ function spawnHitSparks(x: number, y: number, color: string): void {
 
 function spawnEnemyExplosion(x: number, y: number, radius: number, kind: EnemyKind, points: number): void {
   const isBig = kind !== 'regular';
-  const ringColor = kind === 'boss' ? '#ff47b6' : kind === 'miniboss' ? '#ffdf5e' : '#25ff9e';
+  const isUltra = kind === 'superboss';
+  const ringColor = isUltra
+    ? '#38bdf8'
+    : kind === 'boss'
+      ? '#ff47b6'
+      : kind === 'miniboss'
+        ? '#ffdf5e'
+        : '#25ff9e';
   shockwaves.push({
     x,
     y,
     radius: radius * 0.3,
-    maxRadius: radius * (kind === 'boss' ? 2.9 : 2.3),
+    maxRadius: radius * (isUltra ? 3.2 : kind === 'boss' ? 2.8 : 2.3),
     color: ringColor,
-    life: isBig ? 0.48 : 0.32,
-    maxLife: isBig ? 0.48 : 0.32,
+    life: isBig ? 0.52 : 0.32,
+    maxLife: isBig ? 0.52 : 0.32,
   });
   shockwaves.push({
     x,
     y,
     radius: radius * 0.14,
-    maxRadius: radius * 1.6,
+    maxRadius: radius * 1.7,
     color: '#ffffff',
     life: 0.24,
     maxLife: 0.24,
   });
 
-  const palette =
-    kind === 'boss'
+  const palette = isUltra
+    ? ['#38bdf8', '#ffe01b', '#ff2ea6', '#ffffff', '#22ff66']
+    : kind === 'boss'
       ? ['#ff47b6', '#38d3ec', '#8b5cf6', '#ffdf5e', '#ffffff']
       : kind === 'miniboss'
         ? ['#ff4757', '#48c6ff', '#ffd60a', '#ff66c4', '#ffffff']
         : ['#25ff9e', '#5bffb8', '#ff66c4', '#ffdf5e', '#ffffff'];
 
-  const count = kind === 'boss' ? 54 : kind === 'miniboss' ? 30 : 18;
+  const count = isUltra ? 72 : kind === 'boss' ? 54 : kind === 'miniboss' ? 30 : 18;
   for (let i = 0; i < count; i++) {
     const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
-    const spd = (isBig ? 100 : 75) + Math.random() * (isBig ? 280 : 190);
-    const maxLife = (isBig ? 0.45 : 0.32) + Math.random() * 0.38;
+    const spd = (isBig ? 105 : 75) + Math.random() * (isUltra ? 340 : isBig ? 280 : 190);
+    const maxLife = (isBig ? 0.48 : 0.32) + Math.random() * 0.42;
     particles.push({
       x: x + (Math.random() - 0.5) * radius * 0.4,
       y: y + (Math.random() - 0.5) * radius * 0.4,
       vx: Math.cos(a) * spd,
       vy: Math.sin(a) * spd,
-      size: (isBig ? 4.5 : 3) + Math.random() * (isBig ? 6 : 4),
+      size: (isBig ? 4.5 : 3) + Math.random() * (isUltra ? 7.5 : isBig ? 6 : 4),
       color: palette[i % palette.length],
       alpha: 1,
       life: maxLife,
@@ -1178,8 +1420,8 @@ function spawnEnemyExplosion(x: number, y: number, radius: number, kind: EnemyKi
   }
 
   triggerShake(
-    kind === 'boss' ? 0.45 : kind === 'miniboss' ? 0.24 : 0.12,
-    kind === 'boss' ? 11 : kind === 'miniboss' ? 6.5 : 3.5,
+    isUltra ? 0.6 : kind === 'boss' ? 0.42 : kind === 'miniboss' ? 0.24 : 0.12,
+    isUltra ? 14 : kind === 'boss' ? 10 : kind === 'miniboss' ? 6.5 : 3.5,
   );
   sound.playExplosion(isBig);
 
@@ -1189,9 +1431,9 @@ function spawnEnemyExplosion(x: number, y: number, radius: number, kind: EnemyKi
       x,
       y: y - 10,
       text: isBoosted ? `+${points}!` : `+${points}`,
-      color: kind === 'boss' ? '#4ade80' : isBoosted ? '#fde047' : '#ffdf5e',
-      life: 0.9,
-      maxLife: 0.9,
+      color: isUltra || kind === 'boss' ? '#4ade80' : isBoosted ? '#fde047' : '#ffdf5e',
+      life: 0.95,
+      maxLife: 0.95,
     });
   }
 }
@@ -1325,6 +1567,143 @@ function updateEffects(dt: number): void {
   }
 }
 
+function updateHazardLanes(dt: number): void {
+  const shipHitR = getShipHitRadius();
+  for (let i = hazardLanes.length - 1; i >= 0; i--) {
+    const lane = hazardLanes[i];
+    lane.timer += dt;
+    if (lane.phase === 'telegraph') {
+      if (lane.timer >= lane.telegraphDuration) {
+        lane.phase = 'firing';
+        lane.timer = 0;
+        triggerShake(0.18, 5);
+        sound.playEnemyLaser();
+      }
+    } else {
+      // Active blazing laser lane collision
+      if (
+        mode === 'playing' &&
+        ship.invincibleTimer <= 0 &&
+        ship.x > lane.startX &&
+        Math.abs(ship.y - lane.yCenter) <= lane.halfHeight * 0.85 + shipHitR * 0.45
+      ) {
+        damagePlayer();
+      }
+      if (lane.timer >= lane.fireDuration) {
+        hazardLanes.splice(i, 1);
+      }
+    }
+  }
+}
+
+function updateBossBulletHell(en: Enemy, dt: number): void {
+  const isUltra = en.kind === 'superboss';
+  const isPhase2 = en.hp <= en.maxHp * 0.5;
+  const topBound = 84;
+  const bottomBound = height - 64;
+
+  const bossTargetX = en.anchorX + Math.sin(en.age * 0.8) * (isUltra ? 22 : 30);
+  en.x += (bossTargetX - en.x) * (1 - Math.exp(-2.0 * dt));
+
+  const bossAmp = Math.max(
+    45,
+    (height - topBound - bottomBound - en.radius * 1.45) * (isUltra ? 0.36 : 0.44),
+  );
+  const bossFreq = isPhase2 ? 1.1 : 0.8;
+  const bossTargetY = height * 0.5 + Math.sin(en.age * bossFreq) * bossAmp;
+  en.y += (bossTargetY - en.y) * Math.min(1, 3.2 * dt);
+
+  if (en.x <= en.radius * 0.38) return;
+
+  const patternCount = isUltra ? 4 : 3;
+
+  if (en.burstRemaining > 0) {
+    en.chargeRatio = 0.85;
+    en.burstTimer -= dt;
+    if (en.burstTimer <= 0) {
+      const pattern = en.attackCycle % patternCount;
+
+      if (pattern === 0) {
+        // Bullet-Hell Pattern 1: Shifting Safe-Corridor Orb Curtains!
+        const nextSlot = (en.safeSlotIndex + 1 + (Math.random() < 0.35 ? 1 : 0)) % 3;
+        en.safeSlotIndex = nextSlot;
+        const speed = (isUltra ? 235 : 215) + (isPhase2 ? 32 : 0) + Math.min(45, stage * 12);
+        fireSafeCorridorOrbCurtain(en.x + en.radius * 0.72, en.safeSlotIndex, speed, isUltra);
+        sound.playEnemyLaser();
+        en.burstTimer = isPhase2 ? 1.05 : 1.28;
+      } else if (pattern === 1) {
+        // Bullet-Hell Pattern 2: Telegraphed Safe-Lane Mega Laser Cage!
+        const nextLane = (en.safeSlotIndex + 1) % 3;
+        en.safeSlotIndex = nextLane;
+        spawnSafeLaneLasers(en, en.safeSlotIndex);
+        sound.playBossWarning();
+        en.burstTimer = 2.35;
+      } else if (pattern === 2) {
+        // Bullet-Hell Pattern 3: Expanding Safe-Wedge Orb Rings!
+        const orbCount = isUltra ? (isPhase2 ? 22 : 18) : 16;
+        const speed = (isUltra ? 225 : 210) + Math.min(40, stage * 10);
+        const safeWedgeAngle = Math.sin(en.age * 1.4 + en.burstRemaining * 1.1) * 0.45;
+        const safeHalfWedge = isUltra ? (isPhase2 ? 0.42 : 0.48) : 0.52;
+        fireSafeWedgeOrbRing(
+          en.x + en.radius * 0.55,
+          en.y + en.radius * 0.12,
+          orbCount,
+          speed,
+          safeWedgeAngle,
+          safeHalfWedge,
+          en.burstRemaining % 2 === 0,
+        );
+        sound.playEnemyLaser();
+        en.burstTimer = isPhase2 ? 0.82 : 0.98;
+      } else {
+        // Ultra Boss Pattern 4: Undulating Safe-Tunnel Orb Stream!
+        const usableH = Math.max(200, height - 150);
+        const tunnelHalf = Math.max(82, Math.min(108, usableH * 0.2));
+        const tunnelCenter =
+          height * 0.5 + Math.sin(en.age * 2.1) * (usableH * 0.24);
+        const spd = 255 + (isPhase2 ? 30 : 0);
+        const ox = en.x + en.radius * 0.72;
+
+        // Upper & lower tunnel wall orbs
+        fireEnergyOrb(ox, Math.max(76, tunnelCenter - tunnelHalf), spd, 0, 9.5, '#facc15', 'rgba(250, 204, 21, 0.7)', '#ffffff');
+        fireEnergyOrb(ox, Math.min(height - 54, tunnelCenter + tunnelHalf), spd, 0, 9.5, '#facc15', 'rgba(250, 204, 21, 0.7)', '#ffffff');
+        // Extra outer containment orbs so the middle tunnel is clearly the safe pocket
+        if (tunnelCenter - tunnelHalf - 46 > 72) {
+          fireEnergyOrb(ox, tunnelCenter - tunnelHalf - 46, spd, 0, 8.5, '#ff2ea6', 'rgba(255, 46, 166, 0.65)', '#fff0f8');
+        }
+        if (tunnelCenter + tunnelHalf + 46 < height - 50) {
+          fireEnergyOrb(ox, tunnelCenter + tunnelHalf + 46, spd, 0, 8.5, '#ff2ea6', 'rgba(255, 46, 166, 0.65)', '#fff0f8');
+        }
+        sound.playEnemyLaser();
+        en.burstTimer = 0.24;
+      }
+
+      en.burstRemaining -= 1;
+      if (en.burstRemaining <= 0) {
+        en.attackCycle += 1;
+        en.fireTimer = isPhase2 ? 1.35 : 1.75;
+        en.chargeRatio = 0;
+      }
+    }
+  } else {
+    en.fireTimer -= dt;
+    en.chargeRatio = en.fireTimer < 0.7 ? Math.max(0, 1 - en.fireTimer / 0.7) : 0;
+    if (en.fireTimer <= 0) {
+      const pattern = en.attackCycle % patternCount;
+      if (pattern === 0) {
+        en.burstRemaining = isUltra ? 3 : 2;
+      } else if (pattern === 1) {
+        en.burstRemaining = isUltra && isPhase2 ? 2 : 1;
+      } else if (pattern === 2) {
+        en.burstRemaining = isUltra ? 3 : 2;
+      } else {
+        en.burstRemaining = isPhase2 ? 12 : 9;
+      }
+      en.burstTimer = 0;
+    }
+  }
+}
+
 function updateEnemies(dt: number): void {
   const shipHitR = getShipHitRadius();
   const topBound = 84;
@@ -1401,86 +1780,8 @@ function updateEnemies(dt: number): void {
         }
       }
     } else {
-      // BIG BOSS UFO
-      const isPhase2 = en.hp <= en.maxHp * 0.5;
-      const bossTargetX = en.anchorX + Math.sin(en.age * 0.9) * 32;
-      en.x += (bossTargetX - en.x) * (1 - Math.exp(-2.0 * dt));
-
-      const bossAmp = Math.max(70, (height - topBound - bottomBound - en.radius * 1.4) * 0.45);
-      const bossFreq = isPhase2 ? 1.35 : 0.95;
-      const bossTargetY = height * 0.5 + Math.sin(en.age * bossFreq) * bossAmp;
-      en.y += (bossTargetY - en.y) * Math.min(1, 3.6 * dt);
-
-      if (en.x > en.radius * 0.45) {
-        if (en.burstRemaining > 0) {
-          en.chargeRatio = 0.85;
-          en.burstTimer -= dt;
-          if (en.burstTimer <= 0) {
-            const pattern = en.attackCycle % 3;
-            const spd = (isPhase2 ? 390 : 340) + Math.min(80, stage * 18);
-
-            if (pattern === 0) {
-              const angle = Math.atan2(ship.y - en.y, Math.max(120, ship.x - en.x));
-              fireEnemyLaser(
-                en.x + en.radius * 0.78,
-                en.y + en.radius * 0.3,
-                Math.cos(angle) * spd,
-                Math.sin(angle) * spd,
-                6.6,
-              );
-              en.burstTimer = isPhase2 ? 0.2 : 0.26;
-            } else if (pattern === 1) {
-              const count = isPhase2 ? 7 : 5;
-              const spread = isPhase2 ? 0.95 : 0.78;
-              for (let k = 0; k < count; k++) {
-                const frac = k / (count - 1) - 0.5;
-                const angle = frac * spread;
-                fireEnemyLaser(
-                  en.x + en.radius * 0.72,
-                  en.y + en.radius * 0.22,
-                  Math.cos(angle) * spd,
-                  Math.sin(angle) * spd,
-                  6.2,
-                );
-              }
-              en.burstTimer = 0.55;
-            } else {
-              const sweep = Math.sin(en.age * 4) * 0.26;
-              fireEnemyLaser(
-                en.x + en.radius * 0.55,
-                en.y + en.radius * 0.52,
-                Math.cos(sweep) * spd,
-                Math.sin(sweep) * spd,
-                6.0,
-              );
-              fireEnemyLaser(
-                en.x + en.radius * 0.55,
-                en.y - en.radius * 0.1,
-                Math.cos(-sweep) * spd,
-                Math.sin(-sweep) * spd,
-                6.0,
-              );
-              en.burstTimer = isPhase2 ? 0.22 : 0.28;
-            }
-
-            sound.playEnemyLaser();
-            en.burstRemaining -= 1;
-            if (en.burstRemaining <= 0) {
-              en.attackCycle += 1;
-              en.fireTimer = isPhase2 ? 1.2 : 1.65;
-              en.chargeRatio = 0;
-            }
-          }
-        } else {
-          en.fireTimer -= dt;
-          en.chargeRatio = en.fireTimer < 0.65 ? Math.max(0, 1 - en.fireTimer / 0.65) : 0;
-          if (en.fireTimer <= 0) {
-            const pattern = en.attackCycle % 3;
-            en.burstRemaining = pattern === 1 ? (isPhase2 ? 2 : 1) : isPhase2 ? 4 : 3;
-            en.burstTimer = 0;
-          }
-        }
-      }
+      // BIG BOSS & ULTRA BOSS (classic bullet-hell safe-zone patterns!)
+      updateBossBulletHell(en, dt);
     }
 
     // Player Lasers vs Enemy
@@ -1492,15 +1793,22 @@ function updateEnemies(dt: number): void {
         lasers.splice(j, 1);
         en.hp -= l.damage;
         en.flashTimer = 0.11;
-        en.popScale = en.kind === 'boss' ? 1.05 : 1.15;
+        en.popScale = en.kind === 'boss' || en.kind === 'superboss' ? 1.04 : 1.15;
         spawnHitSparks(l.x, l.y, l.color);
 
-        if (en.kind === 'boss') {
+        if (en.kind === 'boss' || en.kind === 'superboss') {
           syncBossHud();
         }
 
         if (en.hp <= 0) {
-          const basePts = en.kind === 'boss' ? 500 : en.kind === 'miniboss' ? 100 : 20;
+          const basePts =
+            en.kind === 'superboss'
+              ? 1000
+              : en.kind === 'boss'
+                ? 500
+                : en.kind === 'miniboss'
+                  ? 100
+                  : 20;
           const pts = Math.round(basePts * currentShipCfg.scoreMultiplier);
           score += pts;
           scoreValue.textContent = score.toLocaleString();
@@ -1511,9 +1819,24 @@ function updateEnemies(dt: number): void {
           spawnEnemyExplosion(en.x, en.y, en.radius, en.kind, pts);
 
           if (en.kind === 'boss') {
+            // Big Boss defeated -> heal +2 hearts & clear bullets before Ultra Boss wave!
+            enemies.splice(i, 1);
+            hazardLanes.length = 0;
+            for (let k = lasers.length - 1; k >= 0; k--) {
+              if (!lasers[k].fromPlayer) lasers.splice(k, 1);
+            }
+            hearts = Math.min(MAX_HEARTS, hearts + 2);
+            renderHearts();
+            syncBossHud();
+            showBanner(t(lang).bigBossDefeatedHeal, 1.9, false);
+            sound.playWaveClear();
+            waveTransitionTimer = 2.1;
+          } else if (en.kind === 'superboss') {
+            // ULTRA BOSS defeated -> Grand Stage Victory!
             lastBossX = en.x;
             lastBossY = en.y;
             enemies.splice(i, 1);
+            hazardLanes.length = 0;
             for (let k = lasers.length - 1; k >= 0; k--) {
               if (!lasers[k].fromPlayer) lasers.splice(k, 1);
             }
@@ -1525,7 +1848,7 @@ function updateEnemies(dt: number): void {
             escapingBossAlien.vx = -220;
             escapingBossAlien.vy = -170;
             escapingBossAlien.angle = 0;
-            escapingBossAlien.radius = Math.max(28, Math.min(40, en.radius * 0.42));
+            escapingBossAlien.radius = Math.max(32, Math.min(44, en.radius * 0.34));
 
             career.bossesDefeated += 1;
             career.highestStageCleared = Math.max(career.highestStageCleared, stage);
@@ -1543,8 +1866,8 @@ function updateEnemies(dt: number): void {
             saveRun(nextRun);
 
             mode = 'boss_defeated';
-            bossDefeatedTimer = 2.0;
-            bossChainBurstTimer = 0.25;
+            bossDefeatedTimer = 2.2;
+            bossChainBurstTimer = 0.24;
             sound.playVictoryFanfare();
           } else {
             enemies.splice(i, 1);
@@ -1561,7 +1884,7 @@ function updateEnemies(dt: number): void {
 
     // Player Ship vs Enemy body collision
     if (ship.invincibleTimer <= 0 && mode === 'playing') {
-      if (Math.hypot(ship.x - en.x, ship.y - en.y) <= shipHitR + en.radius * 0.78) {
+      if (Math.hypot(ship.x - en.x, ship.y - en.y) <= shipHitR + en.radius * 0.74) {
         damagePlayer();
       }
     }
@@ -1575,7 +1898,7 @@ function updatePlaying(dt: number, state: ReturnType<InputManager['poll']>): voi
 
   let verticalVel = 0;
 
-  // Move ship freely (with drag speed cap for slower challenge ships like Ace Glider!)
+  // Move ship freely (touch auto-fires while finger is down to move!)
   if (state.dragTarget.active) {
     sound.unlock();
     const dx = state.dragTarget.x - ship.x;
@@ -1636,7 +1959,7 @@ function updatePlaying(dt: number, state: ReturnType<InputManager['poll']>): voi
         life: 2.0,
         fromPlayer: true,
         damage: currentShipCfg.laserDamage,
-        thickness: currentShipCfg.laserCount >= 7 ? 4.0 : currentShipCfg.laserCount >= 4 ? 4.4 : 5.2,
+        thickness: currentShipCfg.laserCount >= 7 ? 3.8 : currentShipCfg.laserCount >= 4 ? 4.4 : 5.2,
         color: c.laserColor ?? currentShipCfg.laserColor,
         glow: c.laserGlow ?? currentShipCfg.laserGlow,
         core: c.laserCore ?? currentShipCfg.laserCore,
@@ -1656,26 +1979,28 @@ function updatePlaying(dt: number, state: ReturnType<InputManager['poll']>): voi
     }
   }
 
-  // Update all lasers
+  // Update all lasers & bullet-hell orbs
   const shipHitR = getShipHitRadius();
   for (let i = lasers.length - 1; i >= 0; i--) {
     const l = lasers[i];
     l.x += l.vx * dt;
     l.y += l.vy * dt;
     l.life -= dt;
-    if (l.life <= 0 || l.x < -40 || l.x > width + 40 || l.y < -40 || l.y > height + 40) {
+    if (l.life <= 0 || l.x < -50 || l.x > width + 50 || l.y < -50 || l.y > height + 50) {
       lasers.splice(i, 1);
       continue;
     }
 
     if (!l.fromPlayer && ship.invincibleTimer <= 0) {
-      if (Math.hypot(l.x - ship.x, l.y - ship.y) <= shipHitR + 7) {
+      const hitDist = l.orbRadius ? shipHitR + l.orbRadius * 0.72 : shipHitR + 6;
+      if (Math.hypot(l.x - ship.x, l.y - ship.y) <= hitDist) {
         lasers.splice(i, 1);
         damagePlayer();
       }
     }
   }
 
+  updateHazardLanes(dt);
   updateEnemies(dt);
 
   if (mode === 'playing' && pendingSpawns.length === 0 && enemies.length === 0) {
@@ -1697,7 +2022,7 @@ function updatePlaying(dt: number, state: ReturnType<InputManager['poll']>): voi
 function drawTitleDiorama(): void {
   const minSide = Math.min(width, height);
   const shipSize =
-    Math.max(58, Math.min(82, minSide * 0.11)) * Math.min(1.42, currentShipCfg.sizeScale);
+    Math.max(58, Math.min(82, minSide * 0.11)) * Math.min(1.38, currentShipCfg.sizeScale);
 
   // Currently selected player ship hovering heroically on the right side
   const shipX = width * 0.78;
@@ -1732,21 +2057,21 @@ function drawTitleDiorama(): void {
         c.laserColor ?? currentShipCfg.laserColor,
         c.laserGlow ?? currentShipCfg.laserGlow,
         c.laserCore ?? currentShipCfg.laserCore,
-        currentShipCfg.laserCount >= 4 ? 4.4 : 5,
+        currentShipCfg.laserCount >= 7 ? 3.8 : currentShipCfg.laserCount >= 4 ? 4.4 : 5,
         0.055,
       );
     }
   }
 
-  // Decorative Big Boss UFO, Mini-Boss UFO & 2-antennae aliens on the left
-  const bossR = Math.max(46, Math.min(68, minSide * 0.095));
-  drawBigBossShip(
+  // Showcase the NEW massive ULTRA BOSS UFO on the left alongside Mini-Boss & aliens!
+  const ultraR = Math.max(58, Math.min(86, minSide * 0.12));
+  drawUltraBossShip(
     ctx,
     width * 0.17,
-    height * 0.36 + Math.sin(elapsed * 1.4) * 8,
-    bossR,
+    height * 0.35 + Math.sin(elapsed * 1.3) * 8,
+    ultraR,
     elapsed,
-    0.1,
+    0.18,
     false,
     1,
   );
@@ -1755,7 +2080,7 @@ function drawTitleDiorama(): void {
   drawMiniBossShip(
     ctx,
     width * 0.27,
-    height * 0.68 + Math.sin(elapsed * 1.9 + 1.4) * 7,
+    height * 0.69 + Math.sin(elapsed * 1.9 + 1.4) * 7,
     miniR,
     elapsed,
     1.4,
@@ -1767,8 +2092,8 @@ function drawTitleDiorama(): void {
   const alienR = Math.max(19, Math.min(26, minSide * 0.036));
   drawRegularAlien(
     ctx,
-    width * 0.12,
-    height * 0.65 + Math.sin(elapsed * 2.6 + 0.5) * 6,
+    width * 0.11,
+    height * 0.67 + Math.sin(elapsed * 2.6 + 0.5) * 6,
     alienR,
     elapsed,
     0.5,
@@ -1779,7 +2104,7 @@ function drawTitleDiorama(): void {
   drawRegularAlien(
     ctx,
     width * 0.33,
-    height * 0.45 + Math.sin(elapsed * 2.4 + 2.3) * 6,
+    height * 0.48 + Math.sin(elapsed * 2.4 + 2.3) * 6,
     alienR * 0.92,
     elapsed,
     2.3,
@@ -1801,22 +2126,42 @@ function draw(): void {
   if (mode === 'title') {
     drawTitleDiorama();
   } else if (mode === 'hangar') {
-    // Keep starry Sun & Earth backdrop visible behind the translucent Hangar overlay
+    // Keep starry Sun & Earth backdrop visible behind translucent Hangar
   } else {
-    // Lasers
-    for (const l of lasers) {
-      drawLaserBolt(
+    // Telegraphed & active bullet-hell horizontal laser lanes
+    for (const lane of hazardLanes) {
+      const dur = lane.phase === 'telegraph' ? lane.telegraphDuration : lane.fireDuration;
+      const progress = Math.min(1, lane.timer / Math.max(0.01, dur));
+      drawHazardLane(
         ctx,
-        l.x,
-        l.y,
-        l.vx,
-        l.vy,
-        l.color,
-        l.glow,
-        l.core,
-        l.thickness,
-        l.fromPlayer ? 0.032 : 0.042,
+        lane.startX,
+        lane.yCenter,
+        lane.halfHeight,
+        width,
+        lane.phase,
+        progress,
+        elapsed,
       );
+    }
+
+    // Lasers & Bullet-Hell Energy Orbs
+    for (const l of lasers) {
+      if (l.orbRadius) {
+        drawEnergyOrb(ctx, l.x, l.y, l.orbRadius, l.color, l.glow, l.core, elapsed);
+      } else {
+        drawLaserBolt(
+          ctx,
+          l.x,
+          l.y,
+          l.vx,
+          l.vy,
+          l.color,
+          l.glow,
+          l.core,
+          l.thickness,
+          l.fromPlayer ? 0.032 : 0.042,
+        );
+      }
     }
 
     // Enemies
@@ -1846,8 +2191,19 @@ function draw(): void {
           en.flashTimer > 0,
           en.popScale,
         );
-      } else {
+      } else if (en.kind === 'boss') {
         drawBigBossShip(
+          ctx,
+          en.x,
+          en.y,
+          en.radius,
+          elapsed,
+          en.chargeRatio,
+          en.flashTimer > 0,
+          en.popScale,
+        );
+      } else {
+        drawUltraBossShip(
           ctx,
           en.x,
           en.y,
@@ -2008,10 +2364,10 @@ function loop(now: number): void {
     bossDefeatedTimer -= dt;
     bossChainBurstTimer -= dt;
     if (bossChainBurstTimer <= 0 && bossDefeatedTimer > 0.4) {
-      const bx = lastBossX + (Math.random() - 0.5) * 140;
-      const by = lastBossY + (Math.random() - 0.5) * 110;
-      spawnEnemyExplosion(bx, by, 42, 'miniboss', 0);
-      bossChainBurstTimer = 0.34;
+      const bx = lastBossX + (Math.random() - 0.5) * 160;
+      const by = lastBossY + (Math.random() - 0.5) * 130;
+      spawnEnemyExplosion(bx, by, 48, 'boss', 0);
+      bossChainBurstTimer = 0.32;
     }
     if (bossDefeatedTimer <= 0) {
       mode = 'victory';

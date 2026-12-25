@@ -1,4 +1,4 @@
-export type EnemyKind = 'regular' | 'miniboss' | 'boss';
+export type EnemyKind = 'regular' | 'miniboss' | 'boss' | 'superboss';
 
 export interface WaveSpawnItem {
   kind: EnemyKind;
@@ -9,16 +9,16 @@ export interface WaveSpawnItem {
 }
 
 export interface WaveDefinition {
-  index: number; // 0, 1, 2 = waves, 3 = big boss
+  index: number; // 0 = regulars, 1 = regulars + mini-boss, 2 = Big Boss, 3 = Ultra Boss
   isBossWave: boolean;
+  isUltraBossWave?: boolean;
   spawns: WaveSpawnItem[];
 }
 
-export const WAVES_PER_STAGE = 4; // 3 alien/mini-boss waves + 1 solo Big Boss wave
+export const WAVES_PER_STAGE = 4; // 2 invasion waves + Big Boss + solo ULTRA BOSS!
 
 export function buildStageWaves(stage: number): WaveDefinition[] {
   const extraRegulars = Math.min(4, stage - 1);
-  const extraMiniBoss = stage >= 2 ? 1 : 0;
 
   // Wave 1: Regular 2-antennae alien squad
   const wave1: WaveSpawnItem[] = [];
@@ -26,8 +26,8 @@ export function buildStageWaves(stage: number): WaveDefinition[] {
   for (let i = 0; i < w1Count; i++) {
     wave1.push({
       kind: 'regular',
-      delay: i * 0.55,
-      ny: 0.18 + ((i * 0.23) % 0.66),
+      delay: i * 0.52,
+      ny: 0.16 + ((i * 0.23) % 0.68),
       targetNx: 0.15 + (i % 3) * 0.1,
       pattern: i % 2 === 0 ? 'sine' : 'swoop',
     });
@@ -39,72 +39,54 @@ export function buildStageWaves(stage: number): WaveDefinition[] {
   for (let i = 0; i < w2Regulars; i++) {
     wave2.push({
       kind: 'regular',
-      delay: i * 0.52,
-      ny: 0.16 + ((i * 0.27) % 0.68),
+      delay: i * 0.48,
+      ny: 0.15 + ((i * 0.27) % 0.7),
       targetNx: 0.16 + (i % 3) * 0.1,
       pattern: i % 2 === 0 ? 'swoop' : 'sine',
     });
   }
   wave2.push({
     kind: 'miniboss',
-    delay: 1.4,
-    ny: 0.5,
+    delay: 1.1,
+    ny: 0.34,
     targetNx: 0.22,
     pattern: 'hover',
   });
-  if (extraMiniBoss > 0) {
+  wave2.push({
+    kind: 'miniboss',
+    delay: 2.6,
+    ny: 0.68,
+    targetNx: 0.25,
+    pattern: 'hover',
+  });
+  if (stage >= 2) {
     wave2.push({
       kind: 'miniboss',
-      delay: 3.1,
-      ny: 0.3,
-      targetNx: 0.28,
-      pattern: 'hover',
-    });
-  }
-
-  // Wave 3: Full alien assault mixed with 2 Mini-Boss UFOs
-  const wave3: WaveSpawnItem[] = [];
-  const w3Regulars = 8 + extraRegulars;
-  for (let i = 0; i < w3Regulars; i++) {
-    wave3.push({
-      kind: 'regular',
-      delay: i * 0.45,
-      ny: 0.15 + ((i * 0.21) % 0.7),
-      targetNx: 0.14 + (i % 4) * 0.085,
-      pattern: i % 3 === 0 ? 'swoop' : 'sine',
-    });
-  }
-  wave3.push({
-    kind: 'miniboss',
-    delay: 1.0,
-    ny: 0.3,
-    targetNx: 0.22,
-    pattern: 'hover',
-  });
-  wave3.push({
-    kind: 'miniboss',
-    delay: 2.5,
-    ny: 0.7,
-    targetNx: 0.24,
-    pattern: 'hover',
-  });
-  if (stage >= 3) {
-    wave3.push({
-      kind: 'miniboss',
-      delay: 4.0,
+      delay: 4.1,
       ny: 0.5,
       targetNx: 0.18,
       pattern: 'hover',
     });
   }
 
-  // Wave 4: Solo Big Boss UFO!
-  const wave4: WaveSpawnItem[] = [
+  // Wave 3: Solo Big Boss UFO (purple outline, bullet-hell safe-zone patterns)
+  const wave3: WaveSpawnItem[] = [
     {
       kind: 'boss',
       delay: 0.8,
       ny: 0.5,
-      targetNx: 0.24,
+      targetNx: 0.23,
+      pattern: 'hover',
+    },
+  ];
+
+  // Wave 4: Solo ULTRA BOSS UFO (new massive black-outlined boss with full bullet-hell!)
+  const wave4: WaveSpawnItem[] = [
+    {
+      kind: 'superboss',
+      delay: 1.0,
+      ny: 0.5,
+      targetNx: 0.21,
       pattern: 'hover',
     },
   ];
@@ -112,7 +94,7 @@ export function buildStageWaves(stage: number): WaveDefinition[] {
   return [
     { index: 0, isBossWave: false, spawns: wave1 },
     { index: 1, isBossWave: false, spawns: wave2 },
-    { index: 2, isBossWave: false, spawns: wave3 },
-    { index: 3, isBossWave: true, spawns: wave4 },
+    { index: 2, isBossWave: true, isUltraBossWave: false, spawns: wave3 },
+    { index: 3, isBossWave: true, isUltraBossWave: true, spawns: wave4 },
   ];
 }

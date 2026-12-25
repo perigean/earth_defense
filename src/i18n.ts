@@ -11,6 +11,9 @@ export interface Translations {
   select: string;
   selected: string;
   back: string;
+  prevPage: string;
+  nextPage: string;
+  pageLabel: (current: number, total: number) => string;
   unlockAt: (score: number) => string;
   lasers: (count: number) => string;
   slowTag: string;
@@ -24,8 +27,12 @@ export interface Translations {
   stage: string;
   wave: string;
   bossWave: string;
+  ultraBossWave: string;
   bossName: string;
+  ultraBossName: string;
   bossWarning: string;
+  ultraBossWarning: string;
+  bigBossDefeatedHeal: string;
   waveIncoming: string;
   waveCleared: string;
   pause: string;
@@ -60,6 +67,9 @@ const STRINGS: Record<Lang, Translations> = {
     select: 'えらぶ',
     selected: 'せんたくちゅう',
     back: 'もどる',
+    prevPage: 'まえへ',
+    nextPage: 'つぎへ',
+    pageLabel: (c, total) => `ページ ${c} / ${total}`,
     unlockAt: (n) => `${n.toLocaleString()} てんでかいほう`,
     lasers: (n) => `レーザー ×${n}`,
     slowTag: 'ゆっくり',
@@ -67,14 +77,18 @@ const STRINGS: Record<Lang, Translations> = {
     megaTag: 'ビッグシップ！',
     scoreBonusTag: (m) => `スコア ×${m}`,
     unlockedToast: (name) => `✨ ${name} が かいほう！`,
-    controlsHint: 'ドラッグしていどう ・ タップではっしゃ',
+    controlsHint: 'ゆびでうごかすと じどうで レーザーはっしゃ！',
     score: 'スコア',
     best: 'ベスト',
     stage: 'ステージ',
     wave: 'ウェーブ',
-    bossWave: 'ボスせん',
+    bossWave: 'ビッグボス',
+    ultraBossWave: 'ウルトラボス',
     bossName: 'ビッグボス UFO',
+    ultraBossName: 'ウルトラボス UFO',
     bossWarning: 'けいこく！ ビッグボス しゅつげん！',
+    ultraBossWarning: 'だいけいこく！ ウルトラボス しゅつげん！',
+    bigBossDefeatedHeal: 'ビッグボス げきは！ ♥+2 かいふく！',
     waveIncoming: 'ウェーブ',
     waveCleared: 'ウェーブ クリア！',
     pause: 'ポーズ',
@@ -88,7 +102,7 @@ const STRINGS: Record<Lang, Translations> = {
     playAgain: 'はじめから',
     toTitle: 'タイトルへ',
     victoryTitle: '地球を守ったぞ！',
-    victorySubtitle: 'ビッグボスを たおした！',
+    victorySubtitle: 'ウルトラボスを たおした！',
     nextStage: 'つぎのステージへ',
     newBest: 'しんきろく！',
     stageClearedBadge: 'クリアステージ',
@@ -107,6 +121,9 @@ const STRINGS: Record<Lang, Translations> = {
     select: 'SELECT',
     selected: 'SELECTED',
     back: 'BACK',
+    prevPage: 'PREV',
+    nextPage: 'NEXT',
+    pageLabel: (c, total) => `PAGE ${c} / ${total}`,
     unlockAt: (n) => `Score ${n.toLocaleString()}`,
     lasers: (n) => `${n} ${n === 1 ? 'Laser' : 'Lasers'}`,
     slowTag: 'Slow',
@@ -114,14 +131,18 @@ const STRINGS: Record<Lang, Translations> = {
     megaTag: 'BIG SHIP!',
     scoreBonusTag: (m) => `Score ×${m}`,
     unlockedToast: (name) => `✨ ${name} Unlocked!`,
-    controlsHint: 'Drag to fly · Tap to shoot lasers',
+    controlsHint: 'Touch & drag to fly and auto-fire',
     score: 'SCORE',
     best: 'BEST',
     stage: 'STAGE',
     wave: 'WAVE',
-    bossWave: 'BOSS',
+    bossWave: 'BIG BOSS',
+    ultraBossWave: 'ULTRA BOSS',
     bossName: 'BIG BOSS UFO',
+    ultraBossName: 'ULTRA BOSS UFO',
     bossWarning: 'WARNING! BIG BOSS APPROACHING!',
+    ultraBossWarning: 'MEGA WARNING! ULTRA BOSS APPROACHING!',
+    bigBossDefeatedHeal: 'BIG BOSS DEFEATED! ♥+2 HEALED!',
     waveIncoming: 'WAVE',
     waveCleared: 'WAVE CLEARED!',
     pause: 'Pause',
@@ -135,7 +156,7 @@ const STRINGS: Record<Lang, Translations> = {
     playAgain: 'NEW GAME',
     toTitle: 'TITLE',
     victoryTitle: 'EARTH SAVED!',
-    victorySubtitle: 'Big Boss Defeated!',
+    victorySubtitle: 'Ultra Boss Defeated!',
     nextStage: 'NEXT STAGE',
     newBest: 'NEW BEST!',
     stageClearedBadge: 'STAGES CLEARED',
